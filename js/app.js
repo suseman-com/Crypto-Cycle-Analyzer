@@ -904,6 +904,11 @@
     var d = M.dateOf(M.AS_OF);
     $('#asOf').textContent = d.getUTCDate() + ' ' + d.toLocaleString('en-US', { month: 'short', timeZone: 'UTC' }) + ' ' + d.getUTCFullYear();
 
+    syncProvBadge();
+  }
+  /* the provenance badge lives inside the drawer now — refresh it wherever it is */
+  function syncProvBadge() {
+    var st = window.LIVE.state, inf = window.LIVE.info();
     var badge = $('#dsBadge');
     if (badge) {
       badge.textContent = st.mode === 'live' ? 'LIVE · PUBLIC API'
@@ -936,6 +941,8 @@
     ];
     return '' +
       '<h3>' + t2('method.prov') + '</h3>' +
+      '<div class="prov-note"><p class="prov-statement">' + t2('ds.statement') + '</p>' +
+      '<span class="ds-badge" id="dsBadge">' + t2('ds.badge') + '</span></div>' +
       '<p>' + t2('method.provP') + '</p>' +
       '<div class="badge-row">' + ['Solana RPC', 'Helius', 'Alchemy', 'CoinGecko', 'Birdeye', 'TokenUnlocks', 'Vesting contracts', 'Perp funding feeds'].map(function (s) { return '<span class="src-badge">' + s + '</span>'; }).join('') +
       '<span class="src-badge build">build ' + BUILD + '</span></div>' +
@@ -976,6 +983,7 @@
   }
   function openDrawer() {
     $('#drawerBody').innerHTML = drawerHTML();
+    syncProvBadge();
     $('#drawer').hidden = false;
     $('#drawerScrim').hidden = false;
   }

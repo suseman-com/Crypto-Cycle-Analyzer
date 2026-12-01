@@ -47,12 +47,11 @@ check('boot: no runtime errors', errors.length === 0, errors.slice(0, 3).join(' 
 check('title: Crypto Cycle Intelligence', /Crypto Cycle Intelligence/.test(doc.querySelector('h1').textContent) && /Crypto Cycle Intelligence/.test(doc.title));
 check('empty state rendered (no preloaded tokens)', state.tokens.length === 0);
 check('left column has empty state', /empty/.test(doc.getElementById('colLeft').innerHTML));
-check('data source statement visible', /Data source statement/.test(doc.querySelector('.datasource').textContent));
 const appEl = doc.getElementById('app');
-check('order: data source is the last block on the page',
-  appEl.lastElementChild.classList.contains('footbar') && !!doc.querySelector('.footbar .datasource'),
+check('front page: no data-source block outside the drawer', doc.querySelector('.app .datasource') === null);
+check('order: credits are the last block on the page',
+  appEl.lastElementChild.classList.contains('footbar') && !!doc.querySelector('.footbar .credit'),
   appEl.lastElementChild.className);
-check('order: data source follows the insight bar', !!doc.querySelector('.insightbar ~ .footbar'));
 check('credits: suseman team + $T0XHOOD',
   /suseman team/i.test(doc.querySelector('.credit').textContent) && /\$T0XHOOD/.test(doc.querySelector('.credit').textContent),
   doc.querySelector('.credit').textContent.trim());
@@ -205,7 +204,11 @@ window.MODEL.reset();
 
 // ---- build stamp (cache-busting contract)
 window.APP.openDrawer();
-check('drawer: credits rendered', /\$T0XHOOD/.test(doc.getElementById('drawerBody').textContent));
+const drawerTxt = doc.getElementById('drawerBody').textContent;
+check('drawer: data-source statement lives in TRANSPARENCY',
+  /Data source statement/.test(drawerTxt) && /No proprietary or delayed data/.test(drawerTxt));
+check('drawer: provenance badge present', !!doc.getElementById('dsBadge'));
+check('drawer: credits rendered', /\$T0XHOOD/.test(drawerTxt));
 check('drawer: build stamp surfaced', /build (dev|[0-9a-f]{10})/.test(doc.getElementById('drawerBody').textContent));
 doc.getElementById('drawerClose').dispatchEvent(new window.MouseEvent('click', { bubbles: true }));
 
