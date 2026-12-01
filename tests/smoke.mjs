@@ -276,6 +276,52 @@ window.APP.mobile.hide(false);
 check('mobile: dismisses and restores the app',
   !window.APP.mobile.open() && doc.documentElement.getAttribute('data-mb-boot') === null);
 
+// ---- PWA shell, share links, pull-to-refresh
+check('pwa: manifest is linked', (doc.querySelector('link[rel="manifest"]') || {}).getAttribute &&
+  doc.querySelector('link[rel="manifest"]').getAttribute('href') === 'manifest.webmanifest');
+check('pwa: theme colour is the terminal background',
+  (doc.querySelector('meta[name="theme-color"]') || {}).content === '#0B0F19');
+check('pwa: apple touch icon declared', !!doc.querySelector('link[rel="apple-touch-icon"]'));
+check('pwa: install button stays hidden until the browser offers an install',
+  doc.getElementById('installBtn').hidden !== false && !!doc.getElementById('mbInstallBtn'));
+check('share: header button and mobile-sheet share button both exist',
+  !!doc.getElementById('shareBtn') && !!doc.querySelector('#mbSheet .mbsheet-extras #mbShareBtn'));
+check('share: the sheet keeps a switch-to-desktop action', !!doc.getElementById('mbDeskBtn'));
+check('pull-to-refresh: indicator markup present',
+  !!doc.getElementById('ptr') && !!doc.getElementById('ptrRing') && !!doc.getElementById('ptrTxt'));
+check('pull-to-refresh: idle until a gesture starts', !doc.getElementById('ptr').classList.contains('on'));
+check('toast: hidden at rest, shows a message on demand',
+  doc.getElementById('toast').hidden === true && (function () {
+    window.APP.toast('hello');
+    var el = doc.getElementById('toast');
+    var on = el.hidden === false && el.classList.contains('on') && /hello/.test(el.textContent);
+    el.classList.remove('on');
+    el.hidden = true;
+    return on;
+  })());
+
+// ---- shareable / saved links carry the whole setup
+window.APP.add('BTC');
+window.APP.add('ETH');
+check('share: url encodes the selection', /\?t=BTC,ETH(&|$)/.test(window.APP.url()), window.APP.url());
+doc.querySelector('[data-h="full"]').click();
+check('share: url encodes a non-default horizon', /h=full/.test(window.APP.url()), window.APP.url());
+doc.querySelector('#riskSeg [data-r="aggressive"]').click();
+check('share: url encodes a non-default risk profile', /r=aggressive/.test(window.APP.url()), window.APP.url());
+window.APP.applyParams('?t=SOL,LINK&c=250000&h=36&r=conservative');
+check('share: a link restores tokens, size, horizon and risk',
+  state.tokens.join(',') === 'SOL,LINK' && state.capital === 250000 &&
+  state.horizon === '36' && state.risk === 'conservative',
+  JSON.stringify({ t: state.tokens, c: state.capital, h: state.horizon, r: state.risk }));
+check('share: restoring a link repaints the chips and the control bar',
+  doc.querySelectorAll('#chips .chip').length === 2 &&
+  doc.querySelector('#horizonSeg [data-h="36"]').classList.contains('active') &&
+  doc.querySelector('#riskSeg [data-r="conservative"]').classList.contains('active'));
+window.APP.applyParams('?t=full&h=full');
+check('share: unknown symbols and horizons are ignored safely',
+  state.tokens.join(',') === 'SOL,LINK' && state.horizon === 'full',
+  state.tokens.join(',') + ' / ' + state.horizon);
+
 console.log('\n--- console output captured ---');
 logs.slice(0, 8).forEach((l) => console.log('   ' + l));
 if (errors.length) { console.log('\nERRORS:'); errors.slice(0, 10).forEach((e) => console.log('  ' + e)); }

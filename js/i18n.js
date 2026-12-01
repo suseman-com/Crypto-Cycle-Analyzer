@@ -16,6 +16,19 @@
     ],
     'ds.badge': ['PUBLIC APIs ONLY', 'เฉพาะ API สาธารณะ'],
 
+    /* ---------- share / install / pull-to-refresh ---------- */
+    'share.btn': ['Share', 'แชร์'],
+    'share.copied': ['Link copied — it carries your tokens, size, horizon and risk profile', 'คัดลอกลิงก์แล้ว — ลิงก์จำเหรียญ ขนาดทุน ระยะเวลา และระดับความเสี่ยงไว้'],
+    'share.title': ['Crypto Cycle Intelligence', 'Crypto Cycle Intelligence'],
+    'share.fail': ['Could not copy the link', 'คัดลอกลิงก์ไม่สำเร็จ'],
+    'install.btn': ['Install app', 'ติดตั้งแอป'],
+    'install.hint': ['Add Crypto Cycle Intelligence to your home screen', 'เพิ่ม Crypto Cycle Intelligence ลงหน้าจอโฮม'],
+    'install.done': ['App installed', 'ติดตั้งเรียบร้อย'],
+    'ptr.pull': ['Pull to refresh', 'ดึงลงเพื่ออัปเดตราคา'],
+    'ptr.release': ['Release to refresh', 'ปล่อยเพื่ออัปเดต'],
+    'ptr.loading': ['Refreshing…', 'กำลังอัปเดต…'],
+    'ptr.done': ['Prices updated', 'อัปเดตราคาแล้ว'],
+
     /* ---------- mobile / desktop-mode notice ---------- */
     'mb.tag': ['LARGE SCREEN RECOMMENDED', 'แนะนำให้ใช้หน้าจอใหญ่'],
     'mb.title': ['The full terminal is built for desktop', 'แดชบอร์ดเต็มรูปแบบออกแบบสำหรับเดสก์ท็อป'],

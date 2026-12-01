@@ -249,6 +249,7 @@
       state.tokens.shift();
     }
     state.tokens.push(sym);
+    haptic(10);
     state.search = '';
     var inp = $('#tokenSearch'); if (inp) inp.value = '';
     renderChips();
@@ -309,6 +310,7 @@
     if (tab === 'setup') { openSheet(); return; }
     if (TAB_ORDER.indexOf(tab) === -1) tab = 'left';
     mobileTab = tab;
+    haptic(8);
     paintTabs();
     if (!silent && uiMode === 'mobile') {
       render();
@@ -322,6 +324,7 @@
     var sheet = document.getElementById('mbSheet');
     var scrim = document.getElementById('mbSheetScrim');
     if (!sheet) return;
+    haptic(8);
     sheet.hidden = false;
     if (scrim) scrim.hidden = false;
     document.body.classList.add('sheet-open');
@@ -449,6 +452,204 @@
     if (hand && !mobileDismissedRecently()) showMobileNotice();
     else if (mobileOpen()) hideMobileNotice(false);
     syncMobileChrome();
+  }
+
+  /* ============================================================
+     NATIVE FEEL — haptics, toast, share, install, URL state
+     ============================================================ */
+  function haptic(ms) {
+    try { if (navigator.vibrate) navigator.vibrate(ms || 10); } catch (e) { /* unsupported */ }
+  }
+  var toastTimer = null;
+  function toast(msg, ms) {
+    var el = document.getElementById('toast');
+    if (!el) return;
+    el.textContent = msg;
+    el.hidden = false;
+    el.classList.add('on');
+    clearTimeout(toastTimer);
+    toastTimer = setTimeout(function () {
+      el.classList.remove('on');
+      setTimeout(function () { el.hidden = true; }, 220);
+    }, ms || 2400);
+  }
+
+  /* ---------- shareable state in the URL ---------- */
+  var lastURL = '';
+  function buildURL() {
+    var q = [];
+    if (state.tokens.length) q.push('t=' + state.tokens.join(','));
+    if (Math.round(state.capital) !== 100000) q.push('c=' + Math.round(state.capital));
+    if (state.horizon !== '12') q.push('h=' + state.horizon);
+    if (state.risk !== 'moderate') q.push('r=' + state.risk);
+    if (lang() !== 'en') q.push('l=' + lang());
+    if (uiMode === 'mobile' && mobileTab !== 'left') q.push('tab=' + mobileTab);
+    return location.pathname + (q.length ? '?' + q.join('&') : '');
+  }
+  function syncURL() {
+    if (!history.replaceState) return;
+    var url = buildURL();
+    if (url === lastURL) return;
+    lastURL = url;
+    try { history.replaceState(null, '', url); } catch (e) { /* ignore */ }
+  }
+  function applyURL(search) {
+    var q;
+    try { q = new URLSearchParams(search == null ? location.search : search); } catch (e) { return; }
+    var l = q.get('l');
+    if (l === 'th' || l === 'en') window.I18N.set(l);
+    var t = (q.get('t') || '').split(',').map(function (x) { return x.trim().toUpperCase(); }).filter(function (x) { return !!U.get(x); });
+    if (t.length) {
+      state.tokens = [];
+      t.slice(0, 8).forEach(function (sym) { if (state.tokens.indexOf(sym) === -1) state.tokens.push(sym); });
+    }
+    var c = parseFloat(q.get('c'));
+    if (isFinite(c) && c >= 100) state.capital = Math.round(c);
+    var h = (q.get('h') || '').toLowerCase();
+    if (['6', '12', '24', '36', 'full'].indexOf(h) > -1) state.horizon = h;
+    var r = q.get('r');
+    if (r && ['conservative', 'moderate', 'aggressive'].indexOf(r) > -1) state.risk = r;
+    var tab = q.get('tab');
+    if (tab && TAB_ORDER.indexOf(tab) > -1) mobileTab = tab;
+    lastURL = '';   /* force the next sync to normalise */
+  }
+  function shareLink() {
+    syncURL();
+    var url = location.origin + location.pathname + (buildURL().split('?')[1] ? '?' + buildURL().split('?')[1] : '');
+    var payload = { title: t('share.title'), text: t('share.title'), url: url };
+    if (navigator.share) {
+      navigator.share(payload).then(function () { haptic(12); }).catch(function () { /* cancelled */ });
+      return;
+    }
+    var done = function () { haptic(14); toast(t('share.copied'), 3200); };
+    var legacyCopy = function () {
+      try {
+        var ta = document.createElement('textarea');
+        ta.value = url;
+        ta.setAttribute('readonly', '');
+        ta.style.position = 'fixed';
+        ta.style.top = '-1000px';
+        ta.style.opacity = '0';
+        document.body.appendChild(ta);
+        ta.select();
+        ta.setSelectionRange(0, url.length);
+        var ok = document.execCommand('copy');
+        document.body.removeChild(ta);
+        return ok;
+      } catch (e) { return false; }
+    };
+    var fallback = function () {
+      if (legacyCopy()) done();
+      else { toast(t('share.fail')); }
+    };
+    if (navigator.clipboard && navigator.clipboard.writeText) {
+      navigator.clipboard.writeText(url).then(done).catch(fallback);
+      return;
+    }
+    fallback();
+  }
+
+  /* ---------- install prompt ---------- */
+  var installEvent = null;
+  function revealInstall() {
+    ['installBtn', 'mbInstallBtn'].forEach(function (id) {
+      var b = document.getElementById(id);
+      if (b) b.hidden = !installEvent;
+    });
+  }
+  function installApp() {
+    if (!installEvent) return;
+    installEvent.prompt();
+    installEvent.userChoice.then(function (res) {
+      if (res && res.outcome === 'accepted') toast(t('install.done'));
+      installEvent = null;
+      revealInstall();
+    }).catch(function () { });
+  }
+
+  /* ---------- pull to refresh (mobile) ---------- */
+  var pull = { y: 0, dy: 0, active: false, armed: false, busy: false };
+  var PULL_TRIGGER = 72;
+  function ptrEl() { return document.getElementById('ptr'); }
+  function ptrSet(dy) {
+    var el = ptrEl();
+    if (!el) return;
+    var p = Math.min(1, dy / PULL_TRIGGER);
+    el.classList.add('on');
+    el.style.transform = 'translate3d(-50%,' + Math.round(Math.min(dy * 0.6, 86)) + 'px,0)';
+    el.style.opacity = String(Math.min(1, 0.25 + p));
+    var ring = document.getElementById('ptrRing');
+    if (ring) ring.style.transform = 'rotate(' + Math.round(p * 300) + 'deg)';
+    var txt = document.getElementById('ptrTxt');
+    if (txt) txt.textContent = p >= 1 ? t('ptr.release') : t('ptr.pull');
+    pull.armed = p >= 1;
+    if (p >= 1 && !pull.hapticDone) { haptic(12); pull.hapticDone = true; }
+  }
+  function ptrHide() {
+    var el = ptrEl();
+    if (!el) return;
+    el.classList.remove('on');
+    el.style.transform = '';
+    el.style.opacity = '';
+    pull.armed = false;
+    pull.hapticDone = false;
+  }
+  function needleRefresh() {
+    var txt = document.getElementById('ptrTxt');
+    var el = ptrEl();
+    if (!el) return;
+    pull.busy = true;
+    el.classList.add('on', 'busy');
+    el.style.transform = 'translate3d(-50%,64px,0)';
+    el.style.opacity = '1';
+    if (txt) txt.textContent = t('ptr.loading');
+    haptic(18);
+    Promise.resolve(window.LIVE.sync(state.tokens, { force: true })).then(function () {
+      if (txt) txt.textContent = t('ptr.done');
+      setTimeout(function () {
+        el.classList.remove('busy');
+        ptrHide();
+        pull.busy = false;
+      }, 550);
+    });
+  }
+  function bindPullToRefresh() {
+    document.addEventListener('touchstart', function (e) {
+      if (uiMode !== 'mobile' || pull.busy || e.touches.length !== 1) return;
+      if (!document.getElementById('mbSheet').hidden || mobileOpen()) return;
+      var y = window.scrollY || document.documentElement.scrollTop || 0;
+      pull.active = y <= 2;
+      pull.y = e.touches[0].clientY;
+      pull.dy = 0;
+      pull.hapticDone = false;
+    }, { passive: true });
+    document.addEventListener('touchmove', function (e) {
+      if (!pull.active || pull.busy || e.touches.length !== 1) return;
+      var dy = e.touches[0].clientY - pull.y;
+      if (dy <= 0) { pull.dy = 0; ptrHide(); return; }
+      var dx = Math.abs(e.touches[0].clientX - (pull.x || e.touches[0].clientX));
+      pull.dy = dy;
+      if (dy > 8 && dy > dx) {
+        if (e.cancelable) e.preventDefault();
+        ptrSet(dy);
+      }
+    }, { passive: false });
+    document.addEventListener('touchend', function () {
+      if (!pull.active) return;
+      pull.active = false;
+      if (pull.busy) return;
+      if (pull.armed) needleRefresh();
+      else ptrHide();
+    }, { passive: true });
+  }
+
+  /* ---------- service worker ---------- */
+  function registerSW() {
+    if (!('serviceWorker' in navigator)) return;
+    if (location.protocol !== 'https:' && location.hostname !== 'localhost' && location.hostname !== '127.0.0.1') return;
+    try {
+      navigator.serviceWorker.register('sw.js').catch(function () { /* offline shell is optional */ });
+    } catch (e) { /* ignore */ }
   }
 
   /* ============================================================
@@ -1100,6 +1301,7 @@
      ============================================================ */
   function render() {
     buildColHeads();
+    syncURL();
     renderChrome();
     renderPrices();
     renderLeft();
@@ -1276,6 +1478,16 @@
       window.LIVE.sync(state.tokens, { force: true });
     });
 
+    /* share + install */
+    ['#shareBtn', '#mbShareBtn'].forEach(function (sel) {
+      var b = $(sel);
+      if (b) b.addEventListener('click', shareLink);
+    });
+    ['#installBtn', '#mbInstallBtn'].forEach(function (sel) {
+      var b = $(sel);
+      if (b) b.addEventListener('click', installApp);
+    });
+
     /* mobile navigation + setup sheet */
     navButtons().forEach(function (b) {
       b.addEventListener('click', function () { setTab(b.getAttribute('data-tab')); });
@@ -1365,14 +1577,40 @@
     });
   }
 
+  /* reflect the current state in the control bar (boot, share links, deep links) */
+  function syncControls() {
+    var cap = $('#capital');
+    if (cap) cap.value = Math.round(state.capital).toLocaleString('en-US');
+    segSet('#horizonSeg', 'h', state.horizon);
+    segSet('#riskSeg', 'r', state.risk);
+    document.querySelectorAll('#sizePresets button').forEach(function (b) {
+      b.classList.toggle('active', +b.getAttribute('data-amt') === state.capital);
+    });
+    document.querySelectorAll('#langSwitch button').forEach(function (b) {
+      b.classList.toggle('active', b.getAttribute('data-lang') === lang());
+    });
+  }
+
   /* ============================================================
      BOOT
      ============================================================ */
   function boot() {
     window.I18N.apply();
     loadLayout();
+    applyURL();
+    window.I18N.apply();
     uiMode = mobileUIWanted() ? 'mobile' : 'desktop';
     document.documentElement.setAttribute('data-ui', uiMode);
+    syncControls();
+    registerSW();
+
+    window.addEventListener('beforeinstallprompt', function (e) {
+      e.preventDefault();
+      installEvent = e;
+      revealInstall();
+    });
+    window.addEventListener('appinstalled', function () { installEvent = null; revealInstall(); toast(t('install.done')); });
+    bindPullToRefresh();
     /* paint from the snapshot first — a re-open shows data instantly
        and skips the network entirely while the snapshot is fresh */
     window.LIVE.hydrate();
@@ -1388,7 +1626,11 @@
   if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', boot);
   else boot();
 
-  window.APP = { state: state, render: render, add: addToken, remove: removeToken, openDrawer: openDrawer, prices: renderPrices, mobile: {
+  window.APP = { state: state, render: render, add: addToken, remove: removeToken, openDrawer: openDrawer, prices: renderPrices,
+    share: shareLink, url: buildURL, toast: toast, haptic: haptic,
+    applyParams: function (search) { applyURL(search); syncControls(); renderChips(); render(); },
+    refresh: function () { return needleRefresh(); },
+    mobile: {
       show: showMobileNotice, hide: hideMobileNotice, handheld: handheld, open: mobileOpen,
       tab: setTab, sheet: openSheet, closeSheet: closeSheet, mode: function () { return uiMode; },
       force: function (on) { forceUI = !!on; applyUIMode(); if (uiMode === 'mobile') { paintTabs(); render(); } }

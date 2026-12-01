@@ -11,8 +11,8 @@ const ROOT = path.resolve(import.meta.dirname, '..');
 const DIST = path.join(ROOT, 'dist');
 
 /* explicit allowlist — nothing else from the repo is published */
-const FILES = ['index.html', 'styles.css'];
-const DIRS = ['js'];
+const FILES = ['index.html', 'styles.css', 'manifest.webmanifest', 'sw.js'];
+const DIRS = ['js', 'icons'];
 
 const HEADERS = `# Cloudflare Workers static assets
 /*
@@ -29,6 +29,13 @@ const HEADERS = `# Cloudflare Workers static assets
 
 /styles.css
   Cache-Control: public, max-age=31536000, immutable
+
+/sw.js
+  Cache-Control: public, max-age=0, must-revalidate
+
+/manifest.webmanifest
+  Content-Type: application/manifest+json
+  Cache-Control: public, max-age=3600
 
 /js/*
   Cache-Control: public, max-age=31536000, immutable
@@ -49,7 +56,7 @@ function copyDir(rel) {
   const from = path.join(ROOT, rel);
   if (!fs.existsSync(from)) throw new Error('missing source dir: ' + rel);
   return fs.readdirSync(from)
-    .filter((f) => f.endsWith('.js'))
+    .filter((f) => /\.(js|png|webmanifest|svg)$/.test(f))
     .map((f) => copyFile(path.join(rel, f)));
 }
 
