@@ -971,6 +971,7 @@
         return '<tr><td>' + t2('cyc.c' + p.cycle) + ' · ' + t2('phase.' + p.phase) + '</td><td class="muted">' + p.start + ' → ' + p.end + '</td></tr>';
       }).join('') + '</table>' +
       '<h3>' + t2('method.limits') + '</h3><p>' + t2('method.limitsP') + '</p>' +
+      '<h3>' + t2('method.credits') + '</h3><p class="credit-line">' + t2('credit.line') + '</p>' +
       '<h3>' + t2('method.disclaimer') + '</h3><p class="muted">' + t2('method.disclaimerP') + '</p>';
   }
   function openDrawer() {

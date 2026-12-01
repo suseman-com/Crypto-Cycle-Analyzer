@@ -48,6 +48,14 @@ check('title: Crypto Cycle Intelligence', /Crypto Cycle Intelligence/.test(doc.q
 check('empty state rendered (no preloaded tokens)', state.tokens.length === 0);
 check('left column has empty state', /empty/.test(doc.getElementById('colLeft').innerHTML));
 check('data source statement visible', /Data source statement/.test(doc.querySelector('.datasource').textContent));
+const appEl = doc.getElementById('app');
+check('order: data source is the last block on the page',
+  appEl.lastElementChild.classList.contains('footbar') && !!doc.querySelector('.footbar .datasource'),
+  appEl.lastElementChild.className);
+check('order: data source follows the insight bar', !!doc.querySelector('.insightbar ~ .footbar'));
+check('credits: suseman team + $T0XHOOD',
+  /suseman team/i.test(doc.querySelector('.credit').textContent) && /\$T0XHOOD/.test(doc.querySelector('.credit').textContent),
+  doc.querySelector('.credit').textContent.trim());
 check('3 columns exist', !!doc.getElementById('colLeft') && !!doc.getElementById('colCenter') && !!doc.getElementById('colRight'));
 check('footer disclaimer', /Not financial advice/.test(doc.querySelector('.insightbar').textContent));
 check('prices: strip hidden in empty state', doc.getElementById('priceBar').hidden === true);
@@ -197,6 +205,7 @@ window.MODEL.reset();
 
 // ---- build stamp (cache-busting contract)
 window.APP.openDrawer();
+check('drawer: credits rendered', /\$T0XHOOD/.test(doc.getElementById('drawerBody').textContent));
 check('drawer: build stamp surfaced', /build (dev|[0-9a-f]{10})/.test(doc.getElementById('drawerBody').textContent));
 doc.getElementById('drawerClose').dispatchEvent(new window.MouseEvent('click', { bubbles: true }));
 

@@ -67,6 +67,9 @@ All controls are real `<button>`s with `aria-expanded` / `aria-pressed` and tool
 ### Bottom bar
 Behavioural warning ("strong performance in a bull market does not equal investment skill"), combined risk overview with sparkline, live behavioural-bias alerts (recency, FOMO, anchoring, loss aversion, concentration bias, survivorship bias, unlock blindness, overconfidence), and the disclaimer.
 
+### Footer strip (very bottom of the page)
+The **data-source statement** sits at the end of the layout, not above the fold: one line naming every public provider (Solana RPC, Helius, Alchemy, CoinGecko, Birdeye, TokenUnlocks, on-chain vesting contracts, perpetual funding-rate feeds), the "no proprietary or delayed data" claim, and a live badge that reflects the current provenance (`PUBLIC API · MODEL FALLBACK`, `… · SNAPSHOT`, `… · LIVE`). To its right sits the credit block — **designed and maintained by suseman team · developers behind `$T0XHOOD`** — which is repeated in the Methodology drawer alongside the build hash.
+
 ---
 
 ## The risk model
@@ -132,7 +135,7 @@ js/charts.js        dependency-free SVG charts (multi-line + bands, diverging ba
                     unlock timeline, DCA curves, sparklines) and hover/tooltip binding
 js/live.js          public-API sync + local snapshot cache (localStorage, 10 min TTL)
 js/app.js           state, rendering, event delegation, column rails, drawer
-tests/smoke.mjs     jsdom smoke test: boot, 71 render/interaction/snapshot/layout assertions
+tests/smoke.mjs     jsdom smoke test: boot, 75 render/interaction/snapshot/layout assertions
 tests/visual.mjs    optional puppeteer screenshot harness (needs a local chromium + a static
                     server; set PORT=8080 to reuse the preview server instead of :8765)
 scripts/build.mjs   assembles the deployable static bundle into dist/
@@ -193,7 +196,7 @@ npm install          # jsdom only, for the smoke test
 npm test             # boots the page in jsdom, asserts render + interaction + numeric ranges
 ```
 
-The smoke test asserts: no runtime errors, the product title, empty state, all three columns, the data-source statement, chart/gauge/table presence, absence of `NaN`/`Infinity`/`undefined` in the DOM, horizon/risk/capital/sim/cycle/range/log/legend/chip interactions, TH↔EN round-trip, drawer open/close, the build stamp, the market price strip (hidden when empty, exact price, 24h direction, source label), column fold/focus layout, every asset's series and risk components staying inside their valid ranges, and the snapshot cache: hydrate applies cached prices, a fresh cache skips the network, a failed refresh keeps the cached data on screen, and a corrupted cache degrades safely.
+The smoke test asserts: no runtime errors, the product title, empty state, all three columns, the data-source statement, chart/gauge/table presence, absence of `NaN`/`Infinity`/`undefined` in the DOM, horizon/risk/capital/sim/cycle/range/log/legend/chip interactions, TH↔EN round-trip, drawer open/close, the footer order (data source last, credits present), the build stamp, the market price strip (hidden when empty, exact price, 24h direction, source label), column fold/focus layout, every asset's series and risk components staying inside their valid ranges, and the snapshot cache: hydrate applies cached prices, a fresh cache skips the network, a failed refresh keeps the cached data on screen, and a corrupted cache degrades safely.
 
 ---
 

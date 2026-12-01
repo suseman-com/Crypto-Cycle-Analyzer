@@ -16,6 +16,12 @@
     ],
     'ds.badge': ['PUBLIC APIs ONLY', 'เฉพาะ API สาธารณะ'],
 
+    /* ---------- credits ---------- */
+    'method.credits': ['Credits', 'เครดิต'],
+    'credit.kicker': ['DESIGNED & MAINTAINED BY', 'ออกแบบและดูแลโดย'],
+    'credit.line': ['suseman team <span class="credit-sep">·</span> developers behind <code>$T0XHOOD</code>',
+      'suseman team <span class="credit-sep">·</span> ทีมผู้พัฒนา <code>$T0XHOOD</code>'],
+
     /* ---------- market price strip ---------- */
     'px.title': ['MARKET PRICES', 'ราคาตลาด'],
     'px.sub': ['current · 24h change', 'ล่าสุด · เปลี่ยนแปลง 24 ชม.'],
