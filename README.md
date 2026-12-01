@@ -129,7 +129,7 @@ js/charts.js        dependency-free SVG charts (multi-line + bands, diverging ba
                     unlock timeline, DCA curves, sparklines) and hover/tooltip binding
 js/live.js          public-API sync + local snapshot cache (localStorage, 10 min TTL)
 js/app.js           state, rendering, event delegation, column rails, drawer
-tests/smoke.mjs     jsdom smoke test: boot, 61 render/interaction/snapshot/layout assertions
+tests/smoke.mjs     jsdom smoke test: boot, 65 render/interaction/snapshot/layout assertions
 tests/visual.mjs    optional puppeteer screenshot harness (needs a local chromium + a static
                     server; set PORT=8080 to reuse the preview server instead of :8765)
 scripts/build.mjs   assembles the deployable static bundle into dist/
@@ -173,7 +173,13 @@ npm run deploy      # build + wrangler deploy (local, needs a CF login)
 - runs `wrangler whoami` before deploying (emails redacted) and turns a failed deploy into a readable annotation instead of an opaque `npx exited 1`
 - publishes the live URL to the job summary and the `CLOUDFLARE` environment
 
-The Worker name is `crypto-cycle` (`wrangler.jsonc`); first deploy creates `<name>.<account-subdomain>.workers.dev`. `_headers` sets `nosniff`, referrer/permissions policy and revalidation-friendly caching.
+The Worker name is `crypto-cycle` (`wrangler.jsonc`); first deploy creates `<name>.<account-subdomain>.workers.dev`. `_headers` sets `nosniff`, referrer/permissions policy and the cache policy.
+
+### Cache-busting (why a deploy shows up immediately)
+
+`build.mjs` hashes the whole bundle and rewrites `index.html` so every asset is requested as `js/app.js?v=<hash>` / `styles.css?v=<hash>`, and stamps `<meta name="build" content="<hash>">`. Because the URL changes with the content, `_headers` can serve CSS/JS as `immutable` for a year while `index.html` stays `max-age=0, must-revalidate` — a new release can never be shadowed by a previously cached `app.js`.
+
+`check-dist.mjs` fails the build if any local asset reference lacks the current `?v=` stamp. The running hash is printed in the Methodology drawer as **`build <hash>`**, so you can confirm which release the browser actually has (hard-reload once if an old copy is still cached from before this mechanism existed).
 
 ---
 
@@ -184,7 +190,7 @@ npm install          # jsdom only, for the smoke test
 npm test             # boots the page in jsdom, asserts render + interaction + numeric ranges
 ```
 
-The smoke test asserts: no runtime errors, the product title, empty state, all three columns, the data-source statement, chart/gauge/table presence, absence of `NaN`/`Infinity`/`undefined` in the DOM, horizon/risk/capital/sim/cycle/range/log/legend/chip interactions, TH↔EN round-trip, drawer open/close, every asset's series and risk components staying inside their valid ranges, and the snapshot cache: hydrate applies cached prices, a fresh cache skips the network, a failed refresh keeps the cached data on screen, and a corrupted cache degrades safely.
+The smoke test asserts: no runtime errors, the product title, empty state, all three columns, the data-source statement, chart/gauge/table presence, absence of `NaN`/`Infinity`/`undefined` in the DOM, horizon/risk/capital/sim/cycle/range/log/legend/chip interactions, TH↔EN round-trip, drawer open/close, the build stamp, column fold/focus layout, every asset's series and risk components staying inside their valid ranges, and the snapshot cache: hydrate applies cached prices, a fresh cache skips the network, a failed refresh keeps the cached data on screen, and a corrupted cache degrades safely.
 
 ---
 

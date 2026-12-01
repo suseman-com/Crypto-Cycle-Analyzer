@@ -181,6 +181,11 @@ check('snapshot: corrupted cache degrades safely', LIVE.hydrate() === false);
 LIVE._storage(mem);
 window.MODEL.reset();
 
+// ---- build stamp (cache-busting contract)
+window.APP.openDrawer();
+check('drawer: build stamp surfaced', /build (dev|[0-9a-f]{10})/.test(doc.getElementById('drawerBody').textContent));
+doc.getElementById('drawerClose').dispatchEvent(new window.MouseEvent('click', { bubbles: true }));
+
 // ---- column rails: collapse / full-screen focus
 const click = (el) => el.dispatchEvent(new window.MouseEvent('click', { bubbles: true }));
 const deck = doc.getElementById('deck');
