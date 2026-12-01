@@ -1,6 +1,8 @@
-# Crypto Cycle Analyzer
+# Crypto Cycle Intelligence
 
-**Institutional & Retail Crypto Decision Dashboard** — a pre-investment risk and cycle analyzer for people making real allocation decisions, not screenshots of green candles.
+**Crypto Cycle Intelligence** (repo: `Crypto-Cycle-Analyzer`) — an institutional-grade pre-investment risk and cycle dashboard for people making real allocation decisions, not screenshots of green candles.
+
+**Live:** https://crypto-cycle-analyzer.suseman.workers.dev
 
 **Live:** https://crypto-cycle-analyzer.suseman.workers.dev
 
@@ -87,6 +89,17 @@ The data-source statement is shown in the header, and it is honoured literally:
 - The fallback is a **cycle-calibrated model**, not scraped history: halving-anchored phases (2016–18, 2019–22, 2023–26) with per-phase log-drift and volatility, a shared market factor for cross-sectional coherence, mean-reverting noise for realistic daily volatility, a Brownian bridge so phase amplitudes stay calibrated, and discrete shock windows (COVID, May 2021, FTX, Aug 2024, Feb 2025). Each asset is scaled to its quoted price, so live prices and model prices stay consistent with the same cycle shape.
 - **The fallback is never presented as live data.** Unlock schedules, holder concentration and funding are model-derived in fallback mode; in live mode prices and market caps are overridden by the API response (see `js/live.js`).
 
+### Snapshot cache — why a re-open is instant
+
+Every successful public-API pull is written to a versioned snapshot in `localStorage` (key `cci.market.snapshot.v1`). On the next open the dashboard:
+
+1. **paints from the snapshot immediately** — no spinner, no network;
+2. **skips the request entirely** while the snapshot is younger than the 10-minute TTL and covers every selected asset;
+3. after the TTL, **revalidates in the background** and keeps the cached values on screen if the provider is unreachable;
+4. tells you which of the three states it is in through the header pill — `LIVE · COINGECKO`, `SNAPSHOT · 4m`, `MODEL DATA · FALLBACK` — and **clicking the pill forces a refresh**.
+
+The snapshot holds prices and market caps only: no keys, no positions, no personal data, and it never leaves the browser. Writes are quota-safe (a failed write degrades to an in-memory store) and a corrupted cache is ignored rather than thrown. Everything is inspectable live in the Methodology drawer (`SOURCE MODE`, `CAPTURED`, `ASSETS CACHED`, `SNAPSHOT SIZE`, `REFRESH TTL`, `STORAGE KEY`).
+
 Sign the app up to any provider you prefer by editing `js/live.js` — the sync layer is a single `fetch`.
 
 ---
@@ -108,10 +121,11 @@ js/model.js         analytical engine: price paths, cycles, metrics, unlocks, fu
                     risk scoring, portfolio, DCA simulation, formatters
 js/charts.js        dependency-free SVG charts (multi-line + bands, diverging bars, gauge,
                     unlock timeline, DCA curves, sparklines) and hover/tooltip binding
-js/live.js          public-API sync layer with transparent fallback
+js/live.js          public-API sync + local snapshot cache (localStorage, 10 min TTL)
 js/app.js           state, rendering, event delegation, methodology drawer
-tests/smoke.mjs     jsdom smoke test: boot, 45 render/interaction assertions, numeric ranges
-tests/visual.mjs    optional puppeteer screenshot harness (needs a local chromium)
+tests/smoke.mjs     jsdom smoke test: boot, 53 render/interaction/snapshot assertions, numeric ranges
+tests/visual.mjs    optional puppeteer screenshot harness (needs a local chromium + a static
+                    server; set PORT=8080 to reuse the preview server instead of :8765)
 scripts/build.mjs   assembles the deployable static bundle into dist/
 scripts/check-dist.mjs  validates the bundle before deploy
 wrangler.jsonc      Cloudflare Workers static-assets config
@@ -128,7 +142,7 @@ wrangler.jsonc      Cloudflare Workers static-assets config
 
 ## Deploy (Cloudflare Workers via GitHub Actions)
 
-The site is a static bundle, so it deploys as a Workers **static-assets** Worker — no server script, no container, ~205 kB total.
+The site is a static bundle, so it deploys as a Workers **static-assets** Worker — no server script, no container, ~214 kB total.
 
 ```bash
 npm run build       # → dist/ (index.html, styles.css, js/, _headers)
@@ -164,7 +178,7 @@ npm install          # jsdom only, for the smoke test
 npm test             # boots the page in jsdom, asserts render + interaction + numeric ranges
 ```
 
-The smoke test asserts: no runtime errors, empty state, all three columns, the data-source statement, chart/gauge/table presence, absence of `NaN`/`Infinity`/`undefined` in the DOM, horizon/risk/capital/sim/cycle/range/log/legend/chip interactions, TH↔EN round-trip, drawer open/close, and that every asset's series and risk components stay inside their valid ranges.
+The smoke test asserts: no runtime errors, the product title, empty state, all three columns, the data-source statement, chart/gauge/table presence, absence of `NaN`/`Infinity`/`undefined` in the DOM, horizon/risk/capital/sim/cycle/range/log/legend/chip interactions, TH↔EN round-trip, drawer open/close, every asset's series and risk components staying inside their valid ranges, and the snapshot cache: hydrate applies cached prices, a fresh cache skips the network, a failed refresh keeps the cached data on screen, and a corrupted cache degrades safely.
 
 ---
 

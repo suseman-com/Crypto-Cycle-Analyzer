@@ -145,7 +145,7 @@
     renderChips();
     render();
     renderDrop();
-    window.LIVE.refresh(state.tokens);
+    window.LIVE.schedule(state.tokens);
   }
   function removeToken(sym) {
     state.tokens = state.tokens.filter(function (s) { return s !== sym; });
@@ -725,17 +725,37 @@
 
   function renderChrome() {
     var st = window.LIVE.state;
+    var inf = window.LIVE.info();
     var pill = $('#livePill'), lbl = $('#liveLabel');
-    pill.setAttribute('data-state', st.mode === 'live' ? 'live' : st.mode === 'error' ? 'error' : 'model');
-    lbl.textContent = st.mode === 'live' ? t('c.live') + ' · COINGECKO'
-      : st.attempts ? t('c.model') + ' · FALLBACK' : t('c.model');
+
+    pill.setAttribute('data-state', st.mode);
+    if (st.mode === 'live') {
+      lbl.textContent = t('c.live') + ' · COINGECKO';
+    } else if (st.mode === 'snapshot') {
+      lbl.textContent = t('c.snapshot') + ' · ' + inf.age;
+    } else {
+      lbl.textContent = t('c.model') + (st.attempts ? ' · FALLBACK' : '');
+    }
+
+    var syncTxt = inf.ts ? new Date(inf.ts).toLocaleTimeString() : '—';
     pill.title = (st.mode === 'live'
-      ? 'Public API · CoinGecko ' + st.lastSync.toLocaleTimeString()
-      : 'Public endpoint unreachable (' + (st.error || 'offline') + ') — deterministic model in use') + ' · ' + t('c.retry');
+      ? 'Live public API · CoinGecko · synced ' + syncTxt
+      : st.mode === 'snapshot'
+        ? 'Snapshot of public API data · captured ' + inf.age + ' ago · TTL ' + inf.ttlMin + 'm' +
+          (st.error ? ' · last refresh failed (' + st.error + ')' : '')
+        : 'No public feed reachable (' + (st.error || 'offline') + ') — deterministic model in use')
+      + ' · ' + t('c.retry');
+
     var d = M.dateOf(M.AS_OF);
     $('#asOf').textContent = d.getUTCDate() + ' ' + d.toLocaleString('en-US', { month: 'short', timeZone: 'UTC' }) + ' ' + d.getUTCFullYear();
+
     var badge = $('#dsBadge');
-    if (badge) badge.textContent = st.mode === 'live' ? 'LIVE · PUBLIC API' : 'PUBLIC API · MODEL FALLBACK';
+    if (badge) {
+      badge.textContent = st.mode === 'live' ? 'LIVE · PUBLIC API'
+        : st.mode === 'snapshot' ? 'SNAPSHOT · PUBLIC API'
+        : 'PUBLIC API · MODEL FALLBACK';
+      badge.title = st.mode === 'snapshot' ? t('snap.badge', { age: inf.age, ttl: inf.ttlMin }) : '';
+    }
   }
 
   /* ============================================================
@@ -761,6 +781,21 @@
       '<h3>' + t2('method.prov') + '</h3>' +
       '<p>' + t2('method.provP') + '</p>' +
       '<div class="badge-row">' + ['Solana RPC', 'Helius', 'Alchemy', 'CoinGecko', 'Birdeye', 'TokenUnlocks', 'Vesting contracts', 'Perp funding feeds'].map(function (s) { return '<span class="src-badge">' + s + '</span>'; }).join('') + '</div>' +
+      (function () {
+        var inf = window.LIVE.info();
+        var rows = [
+          [t2('snap.mode'), inf.mode.toUpperCase()],
+          [t2('snap.captured'), inf.ts ? t2('snap.ago', { v: inf.age }) : '—'],
+          [t2('snap.entries'), String(inf.count)],
+          [t2('snap.size'), (inf.bytes / 1024).toFixed(1) + ' kB'],
+          [t2('snap.ttl'), inf.ttlMin + ' min'],
+          [t2('snap.key'), '<code>' + inf.key + '</code>']
+        ];
+        return '<h3>' + t2('method.snap') + '</h3><p>' + t2('method.snapP') + '</p>' +
+          '<table class="drawer-table">' + rows.map(function (r) {
+            return '<tr><td>' + r[0] + '</td><td>' + r[1] + '</td></tr>';
+          }).join('') + '</table>';
+      })() +
       '<h3>' + t2('method.risk') + '</h3>' +
       '<p>' + t2('method.riskP') + '</p>' +
       '<div class="formula"><div class="hl-a">' + t2('method.c1') + ' · 0.40</div><div class="dim">' + t2('method.c1f') + '</div>' +
@@ -894,7 +929,7 @@
 
     /* live retry */
     $('#livePill').addEventListener('click', function () {
-      window.LIVE.refresh.apply(window.LIVE, state.tokens.length ? state.tokens : []);
+      window.LIVE.sync(state.tokens, { force: true });
     });
 
     /* drawer */
@@ -918,6 +953,7 @@
     window.LIVE.onChange(function () {
       renderChrome();
       if (window.LIVE.state.mode === 'live') render();
+      if (!$('#drawer').hidden) openDrawer();
     });
 
     window.I18N.onChange(function () { render(); });
@@ -933,10 +969,13 @@
      ============================================================ */
   function boot() {
     window.I18N.apply();
+    /* paint from the snapshot first — a re-open shows data instantly
+       and skips the network entirely while the snapshot is fresh */
+    window.LIVE.hydrate();
     renderChips();
     render();
     bindEvents();
-    window.LIVE.refresh();
+    window.LIVE.sync();
   }
 
   if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', boot);

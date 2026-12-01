@@ -44,6 +44,7 @@ function check(name, cond, extra) {
 }
 
 check('boot: no runtime errors', errors.length === 0, errors.slice(0, 3).join(' | '));
+check('title: Crypto Cycle Intelligence', /Crypto Cycle Intelligence/.test(doc.querySelector('h1').textContent) && /Crypto Cycle Intelligence/.test(doc.title));
 check('empty state rendered (no preloaded tokens)', state.tokens.length === 0);
 check('left column has empty state', /empty/.test(doc.getElementById('colLeft').innerHTML));
 check('data source statement visible', /Data source statement/.test(doc.querySelector('.datasource').textContent));
@@ -142,6 +143,43 @@ console.log('  info  DCA 2022-bear: lump', Math.round(sim.lump.final), 'dca', Ma
 
 const pf = M.portfolio([U.get('BTC'), U.get('ETH')], 100000, '12');
 check('portfolio finite', isFinite(pf.currentValue) && pf.currentValue > 0);
+
+// ---- snapshot cache ----
+const LIVE = window.LIVE;
+const mem = (() => { const m = {}; return { getItem: (k) => (k in m ? m[k] : null), setItem: (k, v) => { m[k] = String(v); }, removeItem: (k) => { delete m[k]; } }; })();
+LIVE._storage(mem);
+check('snapshot: empty cache → hydrate false', LIVE.hydrate() === false);
+
+const btc = U.get('BTC');
+const sentinel = 123456.78;
+mem.setItem(LIVE._key, JSON.stringify({
+  v: 1, ts: Date.now(), source: 'CoinGecko', prices: { bitcoin: { usd: sentinel, mcap: 2.4e12 } }
+}));
+check('snapshot: hydrate returns true', LIVE.hydrate() === true);
+check('snapshot: prices applied from cache', Math.abs(btc.price - sentinel) < 0.01, String(btc.price));
+check('snapshot: mode is snapshot', LIVE.state.mode === 'snapshot', LIVE.state.mode);
+check('snapshot: series rebuilt on cached price', Math.abs(window.MODEL.priceAt(btc, window.MODEL.AS_OF) - sentinel) < 0.5);
+const inf = LIVE.info();
+check('snapshot: info reports age + size', inf.count === 1 && inf.bytes > 40 && /^[0-9]+[smh]$/.test(inf.age), JSON.stringify({ c: inf.count, b: inf.bytes, a: inf.age }));
+
+// fresh + covered → no network attempt (fetch is unavailable in jsdom, so any
+// attempt would have recorded an error)
+LIVE.sync(['BTC']);
+check('snapshot: fresh cache skips the network', !LIVE.state.error, String(LIVE.state.error));
+
+// stale cache → tries to refresh, fails, keeps showing cached data
+mem.setItem(LIVE._key, JSON.stringify({ v: 1, ts: Date.now() - 60 * 60 * 1000, prices: { bitcoin: { usd: sentinel } } }));
+LIVE._storage(mem);
+LIVE.hydrate();
+await LIVE.sync(['BTC'], { force: true });
+check('snapshot: failed refresh keeps cached data', LIVE.state.mode === 'snapshot' && Math.abs(btc.price - sentinel) < 0.01, LIVE.state.mode + '/' + LIVE.state.error);
+
+// corrupted cache must not throw
+mem.setItem(LIVE._key, '{not json');
+LIVE._storage(mem);
+check('snapshot: corrupted cache degrades safely', LIVE.hydrate() === false);
+LIVE._storage(mem);
+window.MODEL.reset();
 
 console.log('\n--- console output captured ---');
 logs.slice(0, 8).forEach((l) => console.log('   ' + l));

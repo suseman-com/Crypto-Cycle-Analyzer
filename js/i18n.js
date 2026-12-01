@@ -6,7 +6,7 @@
 
   var DICT = {
     /* ---------- shell ---------- */
-    'app.title': ['Institutional & Retail Crypto Decision Dashboard', 'แดชบอร์ดตัดสินใจลงทุนคริปโต สถาบันและรายย่อย'],
+    'app.title': ['Crypto Cycle Intelligence', 'Crypto Cycle Intelligence'],
     'app.subtitle': ['Pre-Investment Risk & Cycle Analyzer · 3-column decision terminal', 'วิเคราะห์ความเสี่ยงและรอบตลาดก่อนลงทุน · แดชบอร์ดตัดสินใจ 3 คอลัมน์'],
     'app.asof': ['AS OF', 'ข้อมูล ณ'],
     'app.method': ['METHODOLOGY', 'ระเบียบวิธี'],
@@ -53,6 +53,7 @@
     'c.simulated': ['SIMULATED', 'จำลอง'],
     'c.live': ['LIVE', 'เรียลไทม์'],
     'c.model': ['MODEL DATA', 'ข้อมูลแบบจำลอง'],
+    'c.snapshot': ['SNAPSHOT', 'สแนปชอต'],
     'c.liveFail': ['LIVE FEED BLOCKED', 'การเชื่อมต่อสดถูกบล็อก'],
     'c.peerAvg': ['peer avg', 'ค่าเฉลี่ยกลุ่ม'],
     'c.today': ['today', 'วันนี้'],
@@ -138,6 +139,19 @@
     'chart.band': ['CYCLE PHASE', 'ช่วงรอบตลาด'],
     'chart.hint': ['Hover for values · click legend to isolate · log scale', 'ชี้เพื่อดูค่า · คลิกคำอธิบายเพื่อแยกเส้น · สเกลลอการิทึม'],
     'c.retry': ['click to retry public feed', 'คลิกเพื่อลองเชื่อมต่อใหม่'],
+    'snap.badge': ['cached {age} ago · TTL {ttl}m', 'แคชไว้ {age} ที่แล้ว · อายุ {ttl} นาที'],
+    'snap.mode': ['SOURCE MODE', 'โหมดแหล่งข้อมูล'],
+    'snap.captured': ['CAPTURED', 'บันทึกเมื่อ'],
+    'snap.entries': ['ASSETS CACHED', 'สินทรัพย์ที่แคช'],
+    'snap.size': ['SNAPSHOT SIZE', 'ขนาดสแนปชอต'],
+    'snap.ttl': ['REFRESH TTL', 'อายุแคช'],
+    'snap.key': ['STORAGE KEY', 'คีย์ที่เก็บ'],
+    'snap.ago': ['{v} ago', '{v} ที่แล้ว'],
+    'method.snap': ['DATA SNAPSHOT', 'สแนปชอตข้อมูล'],
+    'method.snapP': [
+      'Every successful public-API pull is written to a versioned snapshot in localStorage. On the next open the dashboard paints from that snapshot immediately and makes no network request while it is younger than the TTL; after that it revalidates in the background and keeps the cached values on screen if the provider is unreachable. Click the provenance pill in the header to force a refresh. The snapshot never leaves the browser and stores prices and market caps only — no keys, no positions, no personal data.',
+      'ทุกครั้งที่ดึงข้อมูลจาก API สาธารณะสำเร็จ ระบบจะเขียนสแนปชอตแบบมีเวอร์ชันลงใน localStorage เปิดครั้งถัดไปแดชบอร์ดจะวาดจากสแนปชอตทันทีและไม่ยิงเน็ตเวิร์กเลยตราบใดที่ยังไม่เกินอายุแคช หลังจากนั้นจะตรวจสอบใหม่เบื้องหลัง และยังคงแสดงค่าแคชไว้หากเชื่อมต่อผู้ให้บริการไม่ได้ คลิกป้ายสถานะที่หัวจอเพื่อบังคับรีเฟรช สแนปชอตไม่เคยออกจากเบราว์เซอร์และเก็บเฉพาะราคากับมูลค่าตลาด ไม่มีคีย์ ตำแหน่งลงทุน หรือข้อมูลส่วนตัว'
+    ],
 
     /* ---------- center ---------- */
     'center.risk.title': ['Combined Risk Score', 'คะแนนความเสี่ยงรวม'],
