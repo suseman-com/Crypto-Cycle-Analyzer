@@ -50,6 +50,7 @@ check('left column has empty state', /empty/.test(doc.getElementById('colLeft').
 check('data source statement visible', /Data source statement/.test(doc.querySelector('.datasource').textContent));
 check('3 columns exist', !!doc.getElementById('colLeft') && !!doc.getElementById('colCenter') && !!doc.getElementById('colRight'));
 check('footer disclaimer', /Not financial advice/.test(doc.querySelector('.insightbar').textContent));
+check('prices: strip hidden in empty state', doc.getElementById('priceBar').hidden === true);
 
 // ---- select tokens
 ['BTC', 'ETH', 'SOL', 'TIA', 'ARB', 'PEPE'].forEach((s) => window.APP.add(s));
@@ -74,6 +75,19 @@ check('center: liquidity', /LIQUIDITY/.test(Cc));
 check('right: dca cards', doc.querySelectorAll('.dca-card').length === 2);
 check('right: checklist rows', doc.querySelectorAll('.check').length === 5, String(doc.querySelectorAll('.check').length));
 check('right: recommendation', doc.querySelectorAll('.reco').length === 1);
+const pxBar = doc.getElementById('priceBar');
+const btcTok = window.UNIVERSE.get('BTC');
+check('prices: strip shows every selected asset', !pxBar.hidden && pxBar.querySelectorAll('.px').length === 6,
+  String(pxBar.querySelectorAll('.px').length));
+check('prices: current BTC price rendered',
+  pxBar.textContent.indexOf('$' + btcTok.price.toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 })) > -1,
+  pxBar.textContent.slice(0, 90));
+check('prices: unknowns are dashed, not faked', /—/.test(pxBar.textContent));
+window.UNIVERSE.get('ETH').chg24 = -1.87;
+window.APP.prices();
+check('prices: 24h change rendered with direction', /▼\s*1\.87%/.test(doc.getElementById('priceBar').textContent),
+  doc.getElementById('priceBar').querySelector('.px-chg').textContent);
+check('prices: source mode labelled', /MODEL PRICES|SNAPSHOT|LIVE/.test(doc.getElementById('priceBar').textContent));
 check('footer risk populated', !/Awaiting selection/.test(doc.getElementById('footerRisk').innerHTML));
 check('biases rendered', doc.querySelectorAll('.bias').length > 0);
 

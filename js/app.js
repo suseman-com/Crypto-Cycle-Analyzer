@@ -276,6 +276,52 @@
   }
 
   /* ============================================================
+     MARKET PRICE STRIP — the current price of every selected asset
+     ============================================================ */
+  function priceTxt(p) {
+    if (!p && p !== 0) return '—';
+    if (p >= 1000) return '$' + p.toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+    if (p >= 1) return '$' + p.toFixed(2);
+    if (p >= 0.01) return '$' + p.toFixed(4);
+    if (p >= 0.0001) return '$' + p.toFixed(6);
+    return '$' + p.toFixed(8);
+  }
+  function capTxt(v) {
+    if (!v) return '—';
+    if (v >= 1e12) return '$' + (v / 1e12).toFixed(2) + 'T';
+    if (v >= 1e9) return '$' + (v / 1e9).toFixed(2) + 'B';
+    if (v >= 1e6) return '$' + (v / 1e6).toFixed(1) + 'M';
+    return '$' + Math.round(v).toLocaleString('en-US');
+  }
+  function renderPrices() {
+    var bar = document.getElementById('priceBar');
+    if (!bar) return;
+    var list = toks();
+    if (!list.length) { bar.hidden = true; bar.innerHTML = ''; return; }
+    var inf = window.LIVE.info();
+    var modeTxt = inf.mode === 'live' ? (lang() === 'th' ? 'เรียลไทม์' : 'LIVE') + ' · ' + inf.source.toUpperCase()
+      : inf.mode === 'snapshot' ? (lang() === 'th' ? 'สแนปช็อต' : 'SNAPSHOT') + ' · ' + inf.age
+      : (lang() === 'th' ? 'ราคาโมเดล' : 'MODEL PRICES');
+    bar.hidden = false;
+    bar.innerHTML =
+      '<div class="px-cap"><b>' + t('px.title') + '</b><i>' + t('px.sub') + '</i></div>' +
+      '<div class="px-list">' + list.map(function (tk) {
+        var chg = typeof tk.chg24 === 'number' ? tk.chg24 : null;
+        var cls = chg === null ? 'na' : (chg > 0 ? 'pos' : chg < 0 ? 'neg' : 'muted');
+        var arrow = chg === null ? '—' : (chg > 0 ? '▲ ' : chg < 0 ? '▼ ' : '') + Math.abs(chg).toFixed(2) + '%';
+        var unit = chg === null ? '' : '<span class="px-unit">24H</span>';
+        return '<div class="px" title="' + attr(tk.sym + ' · ' + (lang() === 'th' ? tk.nameTh : tk.name) +
+            ' · ' + t('px.mcap') + ' ' + capTxt(tk.mcap) + ' · ' + t('px.src') + ' ' + inf.mode.toUpperCase()) + '">' +
+          '<span class="px-dot" style="background:' + tcolor(tk) + ';color:' + tcolor(tk) + '"></span>' +
+          '<span class="px-sym">' + tk.sym + '</span>' +
+          '<span class="px-v">' + priceTxt(tk.price) + '</span>' +
+          '<span class="px-chg ' + cls + '">' + arrow + '</span>' + unit +
+        '</div>';
+      }).join('') + '</div>' +
+      '<div class="px-meta" data-mode="' + inf.mode + '"><span class="led"></span>' + modeTxt + '</div>';
+  }
+
+  /* ============================================================
      LEFT COLUMN
      ============================================================ */
   function renderLeft() {
@@ -873,6 +919,7 @@
   function render() {
     buildColHeads();
     renderChrome();
+    renderPrices();
     renderLeft();
     renderCenter();
     renderRight();
@@ -1104,5 +1151,5 @@
   if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', boot);
   else boot();
 
-  window.APP = { state: state, render: render, add: addToken, remove: removeToken, openDrawer: openDrawer };
+  window.APP = { state: state, render: render, add: addToken, remove: removeToken, openDrawer: openDrawer, prices: renderPrices };
 })();

@@ -108,6 +108,7 @@
       tok.price = row.usd;
       tok.displayPrice = row.usd >= 1 ? '$' + row.usd.toFixed(2) : '$' + row.usd.toPrecision(4);
       if (row.mcap) tok.mcap = row.mcap;
+      if (typeof row.chg === 'number') tok.chg24 = row.chg;
       hits++;
     });
     if (hits) window.MODEL.reset();
@@ -148,7 +149,7 @@
   /* ---------- network ---------- */
   function pull(ids) {
     var url = ENDPOINT + '?ids=' + encodeURIComponent(ids.join(',')) +
-      '&vs_currencies=usd&include_24hr_vol=true&include_market_cap=true';
+      '&vs_currencies=usd&include_24hr_vol=true&include_market_cap=true&include_24hr_change=true';
 
     var ctrl = typeof AbortController !== 'undefined' ? new AbortController() : null;
     var timer = setTimeout(function () { if (ctrl) ctrl.abort(); }, 6000);
@@ -164,7 +165,11 @@
         Object.keys(data).forEach(function (id) {
           var row = data[id];
           if (!row || !row.usd) return;
-          prices[id] = { usd: row.usd, mcap: row.usd_market_cap || null };
+          prices[id] = {
+            usd: row.usd,
+            mcap: row.usd_market_cap || null,
+            chg: typeof row.usd_24h_change === 'number' ? row.usd_24h_change : null
+          };
           hits++;
         });
         if (!hits) throw new Error('empty payload');
