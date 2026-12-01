@@ -84,7 +84,7 @@ button{cursor:pointer;border:none;background:none}
   position:relative;z-index:1;
   height:100vh;
   display:grid;
-  grid-template-rows:auto auto auto auto minmax(0,1fr) auto;
+  grid-template-rows:auto auto auto minmax(0,1fr) auto auto;
   gap:0;
   padding:10px 14px 10px;
   min-width:1180px;
@@ -160,6 +160,31 @@ button{cursor:pointer;border:none;background:none}
   backdrop-filter:blur(10px);
   box-shadow:inset 0 1px 0 rgba(255,255,255,.05);
 }
+/* ---------- bottom bar: data source + credits ---------- */
+.footbar{
+  display:grid;grid-template-columns:minmax(0,1fr) auto;
+  gap:9px;align-items:stretch;margin-top:9px;
+}
+.footbar .datasource{margin-bottom:0}
+.credit{
+  display:flex;flex-direction:column;justify-content:center;gap:2px;
+  padding:7px 13px;border-radius:10px;flex:0 0 auto;
+  border:1px solid rgba(59,229,139,.18);
+  background:linear-gradient(90deg,rgba(59,229,139,.06),rgba(255,255,255,.02));
+  backdrop-filter:blur(10px);box-shadow:inset 0 1px 0 rgba(255,255,255,.05);
+  white-space:nowrap;
+}
+.credit-k{font-size:7.9px;font-weight:700;letter-spacing:.9px;color:var(--txt-4);text-transform:uppercase}
+.credit-v{font-size:9.9px;color:#C6D6EA;letter-spacing:.1px}
+.credit-v b{color:#EAF3FF;font-weight:650}
+.credit-sep{color:var(--txt-4);padding:0 2px}
+.credit-v code{
+  font-family:var(--mono);font-size:9.4px;font-weight:700;letter-spacing:.4px;
+  color:var(--green);background:rgba(59,229,139,.10);
+  border:1px solid rgba(59,229,139,.24);border-radius:4px;padding:1px 5px;margin-left:2px;
+}
+html[lang="th"] .credit-k{text-transform:none;letter-spacing:.1px}
+
 .ds-icon{color:var(--blue);display:flex;flex:0 0 auto}
 .ds-icon svg{width:16px;height:16px}
 .datasource p{margin:0;font-size:10.6px;line-height:1.42;color:#B9CBE2;letter-spacing:.05px}
@@ -777,9 +802,11 @@ body.is-focusing .insightbar{opacity:.25;pointer-events:none}
 .drawer-body h3{font-size:10px;letter-spacing:1.1px;text-transform:uppercase;color:#CBD8EA;margin:18px 0 7px;padding-bottom:5px;border-bottom:1px solid var(--line)}
 .drawer-body h3:first-child{margin-top:0}
 .drawer-body p{margin:0 0 8px}
-.drawer-body code,.drawer-body .formula{font-family:var(--mono);font-size:10px}
+.drawer-body code,.drawer-body .credit-line code{font-family:var(--mono);color:var(--green);background:rgba(59,229,139,.1);border:1px solid rgba(59,229,139,.24);border-radius:4px;padding:1px 5px}
+.drawer-body .formula{font-family:var(--mono);font-size:10px}
 .drawer-body ul{margin:0 0 8px;padding-left:16px}
 .drawer-body li{margin-bottom:4px}
+.drawer-body .credit-line code{font-family:var(--mono);color:var(--green);background:rgba(59,229,139,.1);border:1px solid rgba(59,229,139,.24);border-radius:4px;padding:1px 5px}
 .drawer-body .formula{margin:0 0 10px;font-size:9.8px;line-height:1.85}
 .drawer-table{width:100%;border-collapse:collapse;font-family:var(--mono);font-size:9.6px;margin-bottom:10px}
 .drawer-table td{padding:4px 6px;border-bottom:1px solid rgba(255,255,255,.05)}
@@ -797,7 +824,13 @@ body.is-focusing .insightbar{opacity:.25;pointer-events:none}
   .grid{grid-template-columns:var(--c1,1fr) var(--c2,1.03fr) var(--c3,.93fr)}
   .metric-grid{grid-template-columns:repeat(2,1fr)}
 }
+@media (max-width:1320px){
+  .footbar{grid-template-columns:minmax(0,1fr)}
+  .credit{flex-direction:row;align-items:center;gap:8px;justify-content:flex-start}
+}
 @media (max-height:820px){
+  .footbar{margin-top:7px}
+  .datasource{padding:5px 11px}
   .pricebar{margin-bottom:7px}
   .px{padding:4px 10px}
   .px-v{font-size:11.4px}
