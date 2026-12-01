@@ -1,0 +1,14 @@
+{
+  // Cloudflare Workers — static assets only (no server-side script).
+  // The bundle is assembled into ./dist by `npm run build`.
+  "$schema": "node_modules/wrangler/config-schema.json",
+  "name": "crypto-cycle-analyzer",
+  "compatibility_date": "2024-11-01",
+  "workers_dev": true,
+  "preview_urls": true,
+  "assets": {
+    "directory": "./dist",
+    "html_handling": "auto-trailing-slash",
+    "not_found_handling": "single-page-application"
+  }
+}

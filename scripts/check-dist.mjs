@@ -1,0 +1,66 @@
+#!/usr/bin/env node
+/* ============================================================
+   check-dist.mjs — fail the deploy if the built bundle is broken
+   Verifies file presence, that every local reference in
+   index.html resolves inside dist/, and that no build junk or
+   absolute/localhost paths leaked into the artifact.
+   ============================================================ */
+import fs from 'node:fs';
+import path from 'node:path';
+
+const ROOT = path.resolve(import.meta.dirname, '..');
+const DIST = path.join(ROOT, 'dist');
+const problems = [];
+
+function must(rel) {
+  const p = path.join(DIST, rel);
+  if (!fs.existsSync(p)) { problems.push('missing: ' + rel); return null; }
+  const s = fs.statSync(p);
+  if (!s.size) problems.push('empty: ' + rel);
+  return p;
+}
+
+const htmlPath = must('index.html');
+must('styles.css');
+must('js/app.js');
+must('js/model.js');
+must('js/charts.js');
+must('js/i18n.js');
+must('js/tokens.js');
+must('js/live.js');
+
+if (htmlPath) {
+  const html = fs.readFileSync(htmlPath, 'utf8');
+
+  /* every <script src> / <link href> that is not remote must exist */
+  const refs = [...html.matchAll(/(?:src|href)="([^"]+)"/g)].map((m) => m[1]);
+  refs
+    .filter((r) => !/^(https?:|data:|\/\/|#)/.test(r))
+    .forEach((r) => {
+      const rel = r.replace(/^\.?\//, '');
+      if (!fs.existsSync(path.join(DIST, rel))) problems.push('unresolved local reference in index.html: ' + r);
+      if (/^\.\.\//.test(r)) problems.push('reference escapes bundle root: ' + r);
+    });
+
+  /* artifact must not point at the dev machine or node_modules */
+  [/localhost/i, /127\.0\.0\.1/, /file:\/\//, /node_modules/].forEach((re) => {
+    if (re.test(html) && !/fonts\.(googleapis|gstatic)/.test(String(re))) {
+      const line = html.split('\n').find((l) => re.test(l)) || '';
+      if (!/fonts\.googleapis|http:\/\/www\.w3\.org/.test(line)) {
+        problems.push('suspicious reference in index.html: ' + line.trim().slice(0, 120));
+      }
+    }
+  });
+}
+
+/* fail on leftovers that would be published by mistake */
+['node_modules', 'tests', 'package.json', '.git'].forEach((junk) => {
+  if (fs.existsSync(path.join(DIST, junk))) problems.push('unexpected artifact: ' + junk);
+});
+
+if (problems.length) {
+  console.error('✖ dist check failed');
+  problems.forEach((p) => console.error('  - ' + p));
+  process.exit(1);
+}
+console.log('✔ dist check passed — references resolve, artifact is clean');

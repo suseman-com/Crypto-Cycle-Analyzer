@@ -2,14 +2,25 @@
   "name": "crypto-cycle-analyzer",
   "version": "1.0.0",
   "private": true,
-  "description": "Institutional & Retail Crypto Decision Dashboard — pre-investment risk & cycle analyzer",
+  "description": "Institutional & Retail Crypto Decision Dashboard \u2014 pre-investment risk & cycle analyzer",
   "scripts": {
     "start": "python3 -m http.server 8080 --bind 0.0.0.0",
     "serve": "python3 -m http.server 8080 --bind 0.0.0.0",
+    "build": "node scripts/build.mjs",
+    "check:dist": "node scripts/check-dist.mjs",
+    "predeploy": "node scripts/build.mjs && node scripts/check-dist.mjs",
+    "deploy": "npx --yes wrangler@4 deploy",
     "test": "node tests/smoke.mjs",
     "visual": "node tests/visual.mjs"
   },
-  "keywords": ["crypto", "dashboard", "risk", "on-chain", "market-cycle", "dca"],
+  "keywords": [
+    "crypto",
+    "dashboard",
+    "risk",
+    "on-chain",
+    "market-cycle",
+    "dca"
+  ],
   "license": "MIT",
   "devDependencies": {
     "@sparticuz/chromium": "^138.0.0",

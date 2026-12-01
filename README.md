@@ -110,6 +110,10 @@ js/live.js          public-API sync layer with transparent fallback
 js/app.js           state, rendering, event delegation, methodology drawer
 tests/smoke.mjs     jsdom smoke test: boot, 45 render/interaction assertions, numeric ranges
 tests/visual.mjs    optional puppeteer screenshot harness (needs a local chromium)
+scripts/build.mjs   assembles the deployable static bundle into dist/
+scripts/check-dist.mjs  validates the bundle before deploy
+wrangler.jsonc      Cloudflare Workers static-assets config
+.github/workflows/deploy.yml  CI: build → validate → deploy
 ```
 
 ### Design notes
@@ -117,6 +121,33 @@ tests/visual.mjs    optional puppeteer screenshot harness (needs a local chromiu
 - Typography: Inter + JetBrains Mono (tabular numerals) + Noto Sans Thai, with system fallbacks for offline use.
 - Colour semantics are strict: green/red only ever mean up/down or low/high risk; amber is "needs attention"; blue is neutral information.
 - Charts are hand-rolled SVG — fixed `viewBox`, no canvas, no chart library, ~600 bytes of layout code each, crisp at any zoom.
+
+---
+
+## Deploy (Cloudflare Workers via GitHub Actions)
+
+The site is a static bundle, so it deploys as a Workers **static-assets** Worker — no server script, no container, ~205 kB total.
+
+```bash
+npm run build       # → dist/ (index.html, styles.css, js/, _headers)
+npm run check:dist  # validates references + artifact hygiene
+npm run deploy      # build + wrangler deploy (local, needs a CF login)
+```
+
+**One-time setup** — add two repository secrets in *Settings → Secrets and variables → Actions*:
+
+| Secret | Where to get it |
+| --- | --- |
+| `CLOUDFLARE_API_TOKEN` | Cloudflare dashboard → My Profile → API Tokens → template **Edit Cloudflare Workers** |
+| `CLOUDFLARE_ACCOUNT_ID` | Cloudflare dashboard → Workers & Pages → Account ID (right-hand sidebar) |
+
+**CI** — `.github/workflows/deploy.yml`:
+- runs on every push to `main` that touches site files, and on `workflow_dispatch` (any branch, with an optional build-only dry run)
+- preflights the credentials and fails with an actionable message if a secret is missing
+- builds `dist/`, runs `check-dist.mjs`, then `cloudflare/wrangler-action@v3 deploy`
+- publishes the live URL to the job summary and the `cloudflare-workers` environment
+
+The Worker name is `crypto-cycle-analyzer` (`wrangler.jsonc`); first deploy creates `<name>.<account-subdomain>.workers.dev`. `_headers` sets `nosniff`, referrer/permissions policy and revalidation-friendly caching.
 
 ---
 
