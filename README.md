@@ -31,6 +31,9 @@ Everything runs in the browser: `index.html`, `styles.css` and five plain script
 - **Removable chips** for the current selection (up to 8 assets).
 - **Investment size** with quick presets, **time horizon** (6M / 12M / 24M / 36M / full cycle) and **risk tolerance** (Conservative / Moderate / Aggressive), which shifts the risk bands, the position cap and the suggested size.
 
+### Market price strip
+Directly under the control bar: the **current price of every asset you selected**, in one horizontal rail — symbol, exact price (`$96,250.00`, `$0.00000680` for micro-caps), the 24h change with direction (▲/▼, `—` when the provider returns none) and a market-cap tooltip. The right-hand cap names the price source — `LIVE · COINGECKO`, `SNAPSHOT · 4m` or `MODEL PRICES` — with the same colour semantics as the header pill (green / blue / amber). The strip is hidden until you build a universe, and prices come from the same cached snapshot, so it paints instantly on a re-open.
+
 ### Left — portfolio performance & cycle analysis
 | Module | What it answers |
 | --- | --- |
@@ -104,7 +107,7 @@ Every successful public-API pull is written to a versioned snapshot in `localSto
 3. after the TTL, **revalidates in the background** and keeps the cached values on screen if the provider is unreachable;
 4. tells you which of the three states it is in through the header pill — `LIVE · COINGECKO`, `SNAPSHOT · 4m`, `MODEL DATA · FALLBACK` — and **clicking the pill forces a refresh**.
 
-The snapshot holds prices and market caps only: no keys, no positions, no personal data, and it never leaves the browser. Writes are quota-safe (a failed write degrades to an in-memory store) and a corrupted cache is ignored rather than thrown. Everything is inspectable live in the Methodology drawer (`SOURCE MODE`, `CAPTURED`, `ASSETS CACHED`, `SNAPSHOT SIZE`, `REFRESH TTL`, `STORAGE KEY`).
+The snapshot holds prices, market caps and 24h changes only: no keys, no positions, no personal data, and it never leaves the browser. Writes are quota-safe (a failed write degrades to an in-memory store) and a corrupted cache is ignored rather than thrown. Everything is inspectable live in the Methodology drawer (`SOURCE MODE`, `CAPTURED`, `ASSETS CACHED`, `SNAPSHOT SIZE`, `REFRESH TTL`, `STORAGE KEY`).
 
 Sign the app up to any provider you prefer by editing `js/live.js` — the sync layer is a single `fetch`.
 
@@ -129,7 +132,7 @@ js/charts.js        dependency-free SVG charts (multi-line + bands, diverging ba
                     unlock timeline, DCA curves, sparklines) and hover/tooltip binding
 js/live.js          public-API sync + local snapshot cache (localStorage, 10 min TTL)
 js/app.js           state, rendering, event delegation, column rails, drawer
-tests/smoke.mjs     jsdom smoke test: boot, 65 render/interaction/snapshot/layout assertions
+tests/smoke.mjs     jsdom smoke test: boot, 71 render/interaction/snapshot/layout assertions
 tests/visual.mjs    optional puppeteer screenshot harness (needs a local chromium + a static
                     server; set PORT=8080 to reuse the preview server instead of :8765)
 scripts/build.mjs   assembles the deployable static bundle into dist/
@@ -190,7 +193,7 @@ npm install          # jsdom only, for the smoke test
 npm test             # boots the page in jsdom, asserts render + interaction + numeric ranges
 ```
 
-The smoke test asserts: no runtime errors, the product title, empty state, all three columns, the data-source statement, chart/gauge/table presence, absence of `NaN`/`Infinity`/`undefined` in the DOM, horizon/risk/capital/sim/cycle/range/log/legend/chip interactions, TH↔EN round-trip, drawer open/close, the build stamp, column fold/focus layout, every asset's series and risk components staying inside their valid ranges, and the snapshot cache: hydrate applies cached prices, a fresh cache skips the network, a failed refresh keeps the cached data on screen, and a corrupted cache degrades safely.
+The smoke test asserts: no runtime errors, the product title, empty state, all three columns, the data-source statement, chart/gauge/table presence, absence of `NaN`/`Infinity`/`undefined` in the DOM, horizon/risk/capital/sim/cycle/range/log/legend/chip interactions, TH↔EN round-trip, drawer open/close, the build stamp, the market price strip (hidden when empty, exact price, 24h direction, source label), column fold/focus layout, every asset's series and risk components staying inside their valid ranges, and the snapshot cache: hydrate applies cached prices, a fresh cache skips the network, a failed refresh keeps the cached data on screen, and a corrupted cache degrades safely.
 
 ---
 

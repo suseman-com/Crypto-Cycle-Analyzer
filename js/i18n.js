@@ -16,6 +16,12 @@
     ],
     'ds.badge': ['PUBLIC APIs ONLY', 'เฉพาะ API สาธารณะ'],
 
+    /* ---------- market price strip ---------- */
+    'px.title': ['MARKET PRICES', 'ราคาตลาด'],
+    'px.sub': ['current · 24h change', 'ล่าสุด · เปลี่ยนแปลง 24 ชม.'],
+    'px.mcap': ['Market cap', 'มูลค่าตลาด'],
+    'px.src': ['Source', 'แหล่งข้อมูล'],
+
     /* ---------- column rails ---------- */
     'col.left': ['Portfolio & Cycle', 'พอร์ตและรอบตลาด'],
     'col.center': ['On-chain & Unlock Risk', 'ความเสี่ยงบนเชนและปลดล็อก'],
