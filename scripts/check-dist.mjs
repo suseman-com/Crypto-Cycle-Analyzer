@@ -37,10 +37,23 @@ if (htmlPath) {
   refs
     .filter((r) => !/^(https?:|data:|\/\/|#)/.test(r))
     .forEach((r) => {
-      const rel = r.replace(/^\.?\//, '');
+      const rel = r.replace(/^\.?\//, '').split('?')[0];
       if (!fs.existsSync(path.join(DIST, rel))) problems.push('unresolved local reference in index.html: ' + r);
       if (/^\.\.\//.test(r)) problems.push('reference escapes bundle root: ' + r);
     });
+
+  /* cache-busting: every local asset must carry the build hash, otherwise a
+     stale browser cache can keep serving the previous release */
+  const build = (html.match(/<meta name="build" content="([^"]+)"/) || [])[1];
+  if (!build) problems.push('index.html has no <meta name="build"> stamp');
+  else {
+    [...html.matchAll(/(?:src|href)="([^"]+?)"/g)]
+      .map((m) => m[1])
+      .filter((r) => !/^(https?:|data:|\/\/|#)/.test(r))
+      .forEach((r) => {
+        if (!r.endsWith('?v=' + build)) problems.push('asset is not cache-busted with ?v=' + build + ': ' + r);
+      });
+  }
 
   /* artifact must not point at the dev machine or node_modules */
   [/localhost/i, /127\.0\.0\.1/, /file:\/\//, /node_modules/].forEach((re) => {

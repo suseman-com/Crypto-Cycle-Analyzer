@@ -5,6 +5,7 @@
    ============================================================ */
 import fs from 'node:fs';
 import path from 'node:path';
+import crypto from 'node:crypto';
 
 const ROOT = path.resolve(import.meta.dirname, '..');
 const DIST = path.join(ROOT, 'dist');
@@ -27,10 +28,10 @@ const HEADERS = `# Cloudflare Workers static assets
   Cache-Control: public, max-age=0, must-revalidate
 
 /styles.css
-  Cache-Control: public, max-age=600, stale-while-revalidate=86400
+  Cache-Control: public, max-age=31536000, immutable
 
 /js/*
-  Cache-Control: public, max-age=600, stale-while-revalidate=86400
+  Cache-Control: public, max-age=31536000, immutable
 `;
 
 function copyFile(rel) {
@@ -61,6 +62,26 @@ const copied = [];
 FILES.forEach((f) => copied.push(copyFile(f)));
 DIRS.forEach((d) => copied.push(...copyDir(d)));
 
+/* ---- content hash: assets are referenced as ?v=<hash> so a deploy can never
+   be shadowed by a previously cached copy of app.js / styles.css ---- */
+const hash = crypto.createHash('sha256');
+copied
+  .slice()
+  .sort((a, b) => a.rel.localeCompare(b.rel))
+  .forEach((f) => hash.update(f.rel + '\0' + fs.readFileSync(path.join(DIST, f.rel))));
+const BUILD = hash.digest('hex').slice(0, 10);
+
+const htmlPath = path.join(DIST, 'index.html');
+let html = fs.readFileSync(htmlPath, 'utf8');
+const versioned = [];
+html = html.replace(/(src|href)="((?!https?:|data:|\/\/|#)[^"]+?)"/g, (m, attr, ref) => {
+  if (/^index\.html$/.test(ref)) return m;
+  versioned.push(ref);
+  return attr + '="' + ref + '?v=' + BUILD + '"';
+});
+html = html.replace('</head>', '  <meta name="build" content="' + BUILD + '" />\n</head>');
+fs.writeFileSync(htmlPath, html);
+
 /* ---- headers ---- */
 fs.writeFileSync(path.join(DIST, '_headers'), HEADERS);
 
@@ -69,4 +90,5 @@ const total = copied.reduce((a, f) => a + f.size, 0);
 copied
   .sort((a, b) => a.rel.localeCompare(b.rel))
   .forEach((f) => console.log('  ' + f.rel.padEnd(18) + (f.size / 1024).toFixed(1).padStart(8) + ' kB'));
+console.log('  ' + 'build'.padEnd(18) + BUILD.padStart(8) + '  (asset cache key: ?v=' + BUILD + ')');
 console.log(`\n✔ dist/ built — ${copied.length} files, ${(total / 1024).toFixed(1)} kB total`);

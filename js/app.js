@@ -7,6 +7,12 @@
   var t = function (k, v) { return window.I18N.t(k, v); };
   var U = window.UNIVERSE, M = window.MODEL, C = window.CHARTS;
   var lang = function () { return window.I18N.lang; };
+  /* the deploy stamps index.html with <meta name="build"> — surfaced in the
+     drawer so you can tell which release the browser actually has */
+  var BUILD = (function () {
+    var m = document.querySelector('meta[name="build"]');
+    return m && m.getAttribute('content') ? m.getAttribute('content') : 'dev';
+  })();
   var PALETTE = ['#5AA9FF', '#3BE58B', '#FFB020', '#C084FC', '#FF6B9D', '#2DD4BF', '#FF8A5B', '#E8C766'];
   /* colour follows selection order so simultaneous series never collide */
   function tcolor(tk) {
@@ -884,7 +890,8 @@
     return '' +
       '<h3>' + t2('method.prov') + '</h3>' +
       '<p>' + t2('method.provP') + '</p>' +
-      '<div class="badge-row">' + ['Solana RPC', 'Helius', 'Alchemy', 'CoinGecko', 'Birdeye', 'TokenUnlocks', 'Vesting contracts', 'Perp funding feeds'].map(function (s) { return '<span class="src-badge">' + s + '</span>'; }).join('') + '</div>' +
+      '<div class="badge-row">' + ['Solana RPC', 'Helius', 'Alchemy', 'CoinGecko', 'Birdeye', 'TokenUnlocks', 'Vesting contracts', 'Perp funding feeds'].map(function (s) { return '<span class="src-badge">' + s + '</span>'; }).join('') +
+      '<span class="src-badge build">build ' + BUILD + '</span></div>' +
       (function () {
         var inf = window.LIVE.info();
         var rows = [
