@@ -2,7 +2,7 @@
 <html lang="en">
 <head>
 <meta charset="utf-8" />
-<meta name="viewport" content="width=device-width, initial-scale=1" />
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
 <script>
 /* Pre-paint handheld check: the terminal needs 1180 px, so a phone would just
    see a shrunken desktop layout. Decide before first paint whether to show the
@@ -67,7 +67,7 @@
   </header>
 
   <!-- ══════════════ CONTROL BAR ══════════════ -->
-  <section class="controls" aria-label="Controls">
+  <section class="controls" id="controlsBar" aria-label="Controls">
     <div class="ctrl ctrl-search">
       <label class="ctrl-label" for="tokenSearch"><span data-i18n="ctrl.tokenSearch">TOKEN SEARCH</span><em data-i18n="ctrl.multi">multi-select</em></label>
       <div class="search-wrap" id="searchWrap">
@@ -160,6 +160,43 @@
     </div>
   </section>
 </div>
+
+<!-- ══════════════ MOBILE: BOTTOM NAV + SETUP SHEET ══════════════ -->
+<nav class="mbnav" id="mbNav" aria-label="Sections">
+  <button type="button" data-tab="left" class="on" aria-current="page">
+    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M3 17.5 8 11l4 3.6 3.4-4.4L21 14"/><path d="M3 20.5h18"/></svg>
+    <span data-i18n="mb.tab.pf">Portfolio</span>
+  </button>
+  <button type="button" data-tab="center">
+    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3 5 6v5.5c0 4 3 7.4 7 9 4-1.6 7-5 7-9V6l-7-3Z"/><path d="M12 9v3.2M12 15h.01"/></svg>
+    <span data-i18n="mb.tab.risk">Risk</span>
+  </button>
+  <button type="button" data-tab="right">
+    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M4 19V5M4 19h16"/><path d="M8 15.5 12 10l3 3 4.5-6"/></svg>
+    <span data-i18n="mb.tab.strat">Strategy</span>
+  </button>
+  <button type="button" data-tab="setup" id="mbSetupBtn">
+    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="3.2"/><path d="M12 3v2.2M12 18.8V21M3 12h2.2M18.8 12H21M5.6 5.6l1.6 1.6M16.8 16.8l1.6 1.6M18.4 5.6l-1.6 1.6M7.2 16.8l-1.6 1.6"/></svg>
+    <span data-i18n="mb.tab.setup">Setup</span>
+  </button>
+</nav>
+
+<div class="mbsheet-scrim" id="mbSheetScrim" hidden></div>
+<section class="mbsheet" id="mbSheet" hidden aria-modal="true" role="dialog" aria-label="Setup">
+  <div class="mbsheet-grab" aria-hidden="true"></div>
+  <div class="mbsheet-head">
+    <div>
+      <span class="eyebrow" data-i18n="mb.setup.eyebrow">SETUP</span>
+      <h2 data-i18n="mb.setup.title">Universe, size &amp; risk</h2>
+    </div>
+    <button class="icon-btn" id="mbSheetClose" aria-label="Close">✕</button>
+  </div>
+  <div class="mbsheet-body" id="mbSheetBody"></div>
+  <div class="mbsheet-foot">
+    <button class="mbsheet-done" id="mbSheetDone" data-i18n="mb.setup.done">Show results</button>
+    <button class="mbsheet-link" id="mbDeskBtn" data-i18n="mb.desktop">Desktop mode</button>
+  </div>
+</section>
 
 <!-- ══════════════ MOBILE / DESKTOP-MODE NOTICE ══════════════ -->
 <div class="mb-ov" id="mbOverlay">

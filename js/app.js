@@ -276,6 +276,106 @@
   }
 
   /* ============================================================
+     MOBILE SHELL — single-column flow, thumb-first navigation
+     ============================================================ */
+  var uiMode = 'desktop';
+  var mobileTab = 'left';
+  var TAB_ORDER = ['left', 'center', 'right'];
+
+  var forceUI = null;   /* test / preview seam */
+  function mobileUIWanted() {
+    if (forceUI !== null) return forceUI;
+    var w = window.innerWidth || 0;
+    return handheld() || w < 760;
+  }
+  function navButtons() {
+    return Array.prototype.slice.call(document.querySelectorAll('#mbNav [data-tab]'));
+  }
+  function paintTabs() {
+    var setupActive = !document.getElementById('mbSheet').hidden;
+    navButtons().forEach(function (b) {
+      var tab = b.getAttribute('data-tab');
+      var on = setupActive ? tab === 'setup' : tab === mobileTab;
+      b.classList.toggle('on', on);
+      if (on) b.setAttribute('aria-current', 'page');
+      else b.removeAttribute('aria-current');
+    });
+    COLS.forEach(function (c) {
+      var col = document.getElementById(c.id);
+      if (col) col.classList.toggle('is-active', c.key === mobileTab && !setupActive);
+    });
+  }
+  function setTab(tab, silent) {
+    if (tab === 'setup') { openSheet(); return; }
+    if (TAB_ORDER.indexOf(tab) === -1) tab = 'left';
+    mobileTab = tab;
+    paintTabs();
+    if (!silent && uiMode === 'mobile') {
+      render();
+      var deck = document.getElementById('deck');
+      if (deck && deck.scrollIntoView) {
+        try { deck.scrollIntoView({ behavior: 'smooth', block: 'start' }); } catch (e) { deck.scrollIntoView(); }
+      }
+    }
+  }
+  function openSheet() {
+    var sheet = document.getElementById('mbSheet');
+    var scrim = document.getElementById('mbSheetScrim');
+    if (!sheet) return;
+    sheet.hidden = false;
+    if (scrim) scrim.hidden = false;
+    document.body.classList.add('sheet-open');
+    paintTabs();
+    renderDrop();
+  }
+  function closeSheet() {
+    var sheet = document.getElementById('mbSheet');
+    var scrim = document.getElementById('mbSheetScrim');
+    if (sheet) sheet.hidden = true;
+    if (scrim) scrim.hidden = true;
+    document.body.classList.remove('sheet-open');
+    if (uiMode === 'mobile') paintTabs();
+  }
+  function applyUIMode() {
+    var mode = mobileUIWanted() ? 'mobile' : 'desktop';
+    var changed = mode !== uiMode;
+    uiMode = mode;
+    document.documentElement.setAttribute('data-ui', mode);
+    var controls = document.getElementById('controlsBar');
+    var sheetBody = document.getElementById('mbSheetBody');
+    var deck = document.getElementById('deck');
+    var langSwitch = document.getElementById('langSwitch');
+    var topRight = document.querySelector('.topbar-right');
+    if (mode === 'mobile') {
+      if (controls && sheetBody && controls.parentNode !== sheetBody) sheetBody.appendChild(controls);
+      if (langSwitch && sheetBody && !langSwitch.closest('.mbsheet')) {
+        var row = document.createElement('div');
+        row.className = 'sheet-lang';
+        row.id = 'sheetLangRow';
+        row.innerHTML = '<span class="sl-k">' + t('mb.lang') + '</span>';
+        sheetBody.insertBefore(row, sheetBody.firstChild);
+        row.appendChild(langSwitch);
+      }
+      paintTabs();
+      if (changed) render();
+    } else {
+      if (controls && deck && controls.parentNode !== deck.parentNode) deck.parentNode.insertBefore(controls, deck.previousElementSibling || deck);
+      var lr = document.getElementById('sheetLangRow');
+      var ls = document.getElementById('langSwitch');
+      if (lr && ls && topRight) {
+        topRight.insertBefore(ls, document.getElementById('methodBtn'));
+        lr.parentNode.removeChild(lr);
+      }
+      closeSheet();
+      COLS.forEach(function (c) {
+        var col = document.getElementById(c.id);
+        if (col) col.classList.remove('is-active');
+      });
+      if (changed) render();
+    }
+  }
+
+  /* ============================================================
      MOBILE NOTICE — push phones toward desktop mode
      ------------------------------------------------------------
      A handheld is decided by physical screen size + pointer type,
@@ -331,12 +431,11 @@
     document.documentElement.removeAttribute('data-mb-boot');
     if (remember) rememberMobileDismiss();
     syncMobileChrome();
-    /* first-visit hand-off: reloading lets the browser scale the 1180px
-       dashboard to the device instead of leaving it half off-screen */
-    if (remember && bootNotice) {
-      bootNotice = false;
-      try { window.location.reload(); } catch (e) { /* ignore */ }
-    }
+    /* no reload needed any more: the dashboard has a real mobile layout, so the
+       1180px desktop canvas never has to be scaled down to the device */
+    bootNotice = false;
+    applyUIMode();
+    if (uiMode === 'mobile') render();
   }
   /* the floating "desktop mode" pill only exists for handhelds that dismissed it */
   function syncMobileChrome() {
@@ -961,12 +1060,13 @@
     var pill = $('#livePill'), lbl = $('#liveLabel');
 
     pill.setAttribute('data-state', st.mode);
+    var mobile = uiMode === 'mobile';
     if (st.mode === 'live') {
-      lbl.textContent = t('c.live') + ' · COINGECKO';
+      lbl.textContent = mobile ? 'LIVE' : t('c.live') + ' · COINGECKO';
     } else if (st.mode === 'snapshot') {
-      lbl.textContent = t('c.snapshot') + ' · ' + inf.age;
+      lbl.textContent = mobile ? 'SNAP · ' + inf.age : t('c.snapshot') + ' · ' + inf.age;
     } else {
-      lbl.textContent = t('c.model') + (st.attempts ? ' · FALLBACK' : '');
+      lbl.textContent = mobile ? (st.attempts ? 'MODEL' : 'MODEL') : t('c.model') + (st.attempts ? ' · FALLBACK' : '');
     }
 
     var syncTxt = inf.ts ? new Date(inf.ts).toLocaleTimeString() : '—';
@@ -1176,6 +1276,40 @@
       window.LIVE.sync(state.tokens, { force: true });
     });
 
+    /* mobile navigation + setup sheet */
+    navButtons().forEach(function (b) {
+      b.addEventListener('click', function () { setTab(b.getAttribute('data-tab')); });
+    });
+    ['#mbSheetClose', '#mbSheetDone'].forEach(function (sel) {
+      var b = $(sel);
+      if (b) b.addEventListener('click', function () { closeSheet(); });
+    });
+    var deskBtn = $('#mbDeskBtn');
+    if (deskBtn) deskBtn.addEventListener('click', function () { closeSheet(); showMobileNotice(); });
+    var sheetScrim = $('#mbSheetScrim');
+    if (sheetScrim) sheetScrim.addEventListener('click', closeSheet);
+
+    /* native-feeling horizontal swipe between the three panels */
+    var sw = { x: 0, y: 0, t: 0 };
+    var deckEl = document.getElementById('deck');
+    if (deckEl) {
+      deckEl.addEventListener('touchstart', function (e) {
+        if (uiMode !== 'mobile' || e.touches.length !== 1) return;
+        sw.x = e.touches[0].clientX; sw.y = e.touches[0].clientY; sw.t = Date.now();
+      }, { passive: true });
+      deckEl.addEventListener('touchend', function (e) {
+        if (uiMode !== 'mobile' || !sw.x) return;
+        var t = e.changedTouches[0];
+        var dx = t.clientX - sw.x, dy = t.clientY - sw.y;
+        sw.x = 0;
+        if (Date.now() - sw.t > 900) return;
+        if (Math.abs(dx) < 55 || Math.abs(dx) < Math.abs(dy) * 1.5) return;
+        var i = TAB_ORDER.indexOf(mobileTab);
+        if (dx < 0 && i < TAB_ORDER.length - 1) setTab(TAB_ORDER[i + 1]);
+        else if (dx > 0 && i > 0) setTab(TAB_ORDER[i - 1]);
+      }, { passive: true });
+    }
+
     /* mobile notice */
     var mbOv = $('#mbOverlay');
     if (mbOv) {
@@ -1201,6 +1335,7 @@
     document.addEventListener('keydown', function (e) {
       if (e.key === 'Escape') {
         if (mobileOpen()) { hideMobileNotice(true); return; }
+        if (!$('#mbSheet').hidden) { closeSheet(); return; }
         if (layout.focus) { toggleCol('unfocus'); return; }
         closeDrawer();
       }
@@ -1213,7 +1348,7 @@
     var rt;
     window.addEventListener('resize', function () {
       clearTimeout(rt);
-      rt = setTimeout(function () { render(); syncMobileChrome(); }, 160);
+      rt = setTimeout(function () { applyUIMode(); render(); syncMobileChrome(); }, 160);
     });
 
     window.LIVE.onChange(function () {
@@ -1236,18 +1371,26 @@
   function boot() {
     window.I18N.apply();
     loadLayout();
+    uiMode = mobileUIWanted() ? 'mobile' : 'desktop';
+    document.documentElement.setAttribute('data-ui', uiMode);
     /* paint from the snapshot first — a re-open shows data instantly
        and skips the network entirely while the snapshot is fresh */
     window.LIVE.hydrate();
     renderChips();
     render();
     bindEvents();
+    applyUIMode();
     bootMobileNotice();
+    if (uiMode === 'mobile') { paintTabs(); render(); }
     window.LIVE.sync();
   }
 
   if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', boot);
   else boot();
 
-  window.APP = { state: state, render: render, add: addToken, remove: removeToken, openDrawer: openDrawer, prices: renderPrices, mobile: { show: showMobileNotice, hide: hideMobileNotice, handheld: handheld, open: mobileOpen } };
+  window.APP = { state: state, render: render, add: addToken, remove: removeToken, openDrawer: openDrawer, prices: renderPrices, mobile: {
+      show: showMobileNotice, hide: hideMobileNotice, handheld: handheld, open: mobileOpen,
+      tab: setTab, sheet: openSheet, closeSheet: closeSheet, mode: function () { return uiMode; },
+      force: function (on) { forceUI = !!on; applyUIMode(); if (uiMode === 'mobile') { paintTabs(); render(); } }
+    } };
 })();
