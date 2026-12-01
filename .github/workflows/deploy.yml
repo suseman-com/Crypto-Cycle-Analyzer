@@ -34,7 +34,7 @@ jobs:
     # secrets may live on this environment or at repository level — both resolve here
     environment:
       name: CLOUDFLARE
-      url: ${{ steps.deploy.outputs.deployment-url }}
+      url: ${{ steps.deploy.outputs.url }}
     env:
       # accept the common naming variants so the workflow works with whichever
       # secrets were configured; `||` picks the first non-empty value
@@ -85,12 +85,33 @@ jobs:
       - name: Deploy worker
         if: ${{ !inputs.dry_run }}
         id: deploy
-        uses: cloudflare/wrangler-action@v3
-        with:
-          apiToken: ${{ env.CF_API_TOKEN }}
-          accountId: ${{ env.CF_ACCOUNT_ID }}
-          command: deploy
-          quiet: false
+        env:
+          CLOUDFLARE_API_TOKEN: ${{ env.CF_API_TOKEN }}
+          CLOUDFLARE_ACCOUNT_ID: ${{ env.CF_ACCOUNT_ID }}
+          WRANGLER_SEND_METRICS: 'false'
+        run: |
+          set -o pipefail
+          npm install -g wrangler@4 --no-fund --no-audit --loglevel=error
+          wrangler --version
+
+          echo "— identity check —"
+          wrangler whoami 2>&1 | sed -E 's/[A-Za-z0-9._%+-]+@[A-Za-z0-9.-]+/[redacted-email]/g' | tail -20 || true
+
+          echo "— deploy —"
+          set +e
+          wrangler deploy 2>&1 | tee "$RUNNER_TEMP/deploy.log"
+          code=${PIPESTATUS[0]}
+          set -e
+
+          if [ "$code" -ne 0 ]; then
+            msg=$(grep -viE '^[[:space:]]*$' "$RUNNER_TEMP/deploy.log" | tail -n 6 | tr '\n' ' ' | cut -c1-900)
+            echo "::error title=Wrangler deploy failed::${msg}"
+            exit "$code"
+          fi
+
+          url=$(grep -oE 'https://[A-Za-z0-9.-]+\.workers\.dev' "$RUNNER_TEMP/deploy.log" | tail -1 || true)
+          echo "url=$url" >> "$GITHUB_OUTPUT"
+          echo "✔ deployed to ${url:-<workers.dev>}"
 
       - name: Summary
         if: ${{ !inputs.dry_run }}
@@ -100,7 +121,7 @@ jobs:
             echo ""
             echo "| | |"
             echo "|---|---|"
-            echo "| **URL** | ${{ steps.deploy.outputs.deployment-url }} |"
+            echo "| **URL** | ${{ steps.deploy.outputs.url }} |"
             echo "| **Branch** | \`${GITHUB_REF_NAME}\` |"
             echo "| **Commit** | \`${GITHUB_SHA::7}\` |"
             echo "| **Worker** | \`crypto-cycle-analyzer\` |"
