@@ -122,6 +122,8 @@ button{cursor:pointer;border:none;background:none}
 .live-pill[data-state="live"]{color:var(--green);border-color:rgba(59,229,139,.35);background:var(--green-dim)}
 .live-pill[data-state="live"] .live-dot{background:var(--green);animation:pulse 2.4s ease-in-out infinite}
 .live-pill[data-state="model"]{color:var(--amber);border-color:rgba(255,176,32,.30);background:var(--amber-dim)}
+.live-pill[data-state="snapshot"]{color:var(--blue);border-color:rgba(90,169,255,.35);background:var(--blue-dim)}
+.live-pill[data-state="snapshot"] .live-dot{background:var(--blue);box-shadow:0 0 8px rgba(90,169,255,.8)}
 .live-pill[data-state="error"]{color:var(--red);border-color:rgba(255,92,108,.30);background:var(--red-dim)}
 @keyframes pulse{0%,100%{opacity:1}50%{opacity:.35}}
 
