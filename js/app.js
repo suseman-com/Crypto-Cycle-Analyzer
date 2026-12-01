@@ -276,6 +276,83 @@
   }
 
   /* ============================================================
+     MOBILE NOTICE — push phones toward desktop mode
+     ------------------------------------------------------------
+     A handheld is decided by physical screen size + pointer type,
+     never by innerWidth: the 1180px layout widens the layout
+     viewport, so innerWidth lies on phones. When the notice is
+     pending, <html data-mb-boot> hides the app before first paint
+     so the card renders at true device width.
+     ============================================================ */
+  var MOBILE_KEY = 'cci.mobile.notice.v1';
+  var MOBILE_QUIET_DAYS = 30;
+  var bootNotice = document.documentElement.hasAttribute('data-mb-boot');
+
+  function handheld() {
+    var ua = /Android|iPhone|iPod|iPad|Mobile|Silk|Opera Mini/i.test(navigator.userAgent || '');
+    var mq = function (q) { try { return !!(window.matchMedia && window.matchMedia(q).matches); } catch (e) { return false; } };
+    var coarse = mq('(pointer: coarse)'), noHover = mq('(hover: none)');
+    var sw = Math.min((window.screen && window.screen.width) || 0, (window.screen && window.screen.height) || 0);
+    var w = window.innerWidth || 0;
+    if (coarse && noHover && (sw < 900 || w < 900)) return true;
+    if (ua && sw > 0 && sw < 1000) return true;
+    if (!coarse && w > 0 && w < 720) return true;
+    return false;
+  }
+  function mobileDismissedRecently() {
+    try {
+      var raw = window.localStorage.getItem(MOBILE_KEY);
+      if (!raw) return false;
+      var d = JSON.parse(raw);
+      if (!d || typeof d.ts !== 'number') return false;
+      return Date.now() - d.ts < MOBILE_QUIET_DAYS * 24 * 3600 * 1000;
+    } catch (e) { return false; }
+  }
+  function rememberMobileDismiss() {
+    try { window.localStorage.setItem(MOBILE_KEY, JSON.stringify({ v: 1, ts: Date.now() })); } catch (e) { /* ignore */ }
+  }
+  function mobileOpen() {
+    var ov = document.getElementById('mbOverlay');
+    return !!ov && ov.classList.contains('is-open');
+  }
+  function showMobileNotice() {
+    var ov = document.getElementById('mbOverlay');
+    if (!ov) return;
+    document.documentElement.setAttribute('data-mb-boot', '1');
+    ov.classList.add('is-open');
+    var pill = document.getElementById('mbReopen');
+    if (pill) pill.hidden = true;
+    var btn = document.getElementById('mbGo');
+    if (btn && btn.focus) { try { btn.focus({ preventScroll: true }); } catch (e) { btn.focus(); } }
+  }
+  function hideMobileNotice(remember) {
+    var ov = document.getElementById('mbOverlay');
+    if (ov) ov.classList.remove('is-open');
+    document.documentElement.removeAttribute('data-mb-boot');
+    if (remember) rememberMobileDismiss();
+    syncMobileChrome();
+    /* first-visit hand-off: reloading lets the browser scale the 1180px
+       dashboard to the device instead of leaving it half off-screen */
+    if (remember && bootNotice) {
+      bootNotice = false;
+      try { window.location.reload(); } catch (e) { /* ignore */ }
+    }
+  }
+  /* the floating "desktop mode" pill only exists for handhelds that dismissed it */
+  function syncMobileChrome() {
+    var pill = document.getElementById('mbReopen');
+    var hand = handheld();
+    if (pill) pill.hidden = !hand || mobileOpen();
+    if (!hand && mobileOpen()) hideMobileNotice(false);
+  }
+  function bootMobileNotice() {
+    var hand = handheld();
+    if (hand && !mobileDismissedRecently()) showMobileNotice();
+    else if (mobileOpen()) hideMobileNotice(false);
+    syncMobileChrome();
+  }
+
+  /* ============================================================
      MARKET PRICE STRIP — the current price of every selected asset
      ============================================================ */
   function priceTxt(p) {
@@ -1099,6 +1176,16 @@
       window.LIVE.sync(state.tokens, { force: true });
     });
 
+    /* mobile notice */
+    var mbOv = $('#mbOverlay');
+    if (mbOv) {
+      mbOv.addEventListener('click', function (e) { if (e.target === mbOv) hideMobileNotice(true); });
+    }
+    var mbGo = $('#mbGo');
+    if (mbGo) mbGo.addEventListener('click', function () { hideMobileNotice(true); });
+    var mbPill = $('#mbReopen');
+    if (mbPill) mbPill.addEventListener('click', function () { showMobileNotice(); });
+
     /* column rails — collapse / full-width focus */
     document.addEventListener('click', function (e) {
       var b = e.target && e.target.closest ? e.target.closest('[data-colact]') : null;
@@ -1113,6 +1200,7 @@
     $('#drawerScrim').addEventListener('click', closeDrawer);
     document.addEventListener('keydown', function (e) {
       if (e.key === 'Escape') {
+        if (mobileOpen()) { hideMobileNotice(true); return; }
         if (layout.focus) { toggleCol('unfocus'); return; }
         closeDrawer();
       }
@@ -1125,7 +1213,7 @@
     var rt;
     window.addEventListener('resize', function () {
       clearTimeout(rt);
-      rt = setTimeout(function () { render(); }, 160);
+      rt = setTimeout(function () { render(); syncMobileChrome(); }, 160);
     });
 
     window.LIVE.onChange(function () {
@@ -1154,11 +1242,12 @@
     renderChips();
     render();
     bindEvents();
+    bootMobileNotice();
     window.LIVE.sync();
   }
 
   if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', boot);
   else boot();
 
-  window.APP = { state: state, render: render, add: addToken, remove: removeToken, openDrawer: openDrawer, prices: renderPrices };
+  window.APP = { state: state, render: render, add: addToken, remove: removeToken, openDrawer: openDrawer, prices: renderPrices, mobile: { show: showMobileNotice, hide: hideMobileNotice, handheld: handheld, open: mobileOpen } };
 })();

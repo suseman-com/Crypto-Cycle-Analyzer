@@ -16,6 +16,20 @@
     ],
     'ds.badge': ['PUBLIC APIs ONLY', 'เฉพาะ API สาธารณะ'],
 
+    /* ---------- mobile / desktop-mode notice ---------- */
+    'mb.tag': ['LARGE SCREEN RECOMMENDED', 'แนะนำให้ใช้หน้าจอใหญ่'],
+    'mb.title': ['This terminal is built for desktop', 'แดชบอร์ดนี้ออกแบบมาสำหรับเดสก์ท็อป'],
+    'mb.body': ['Crypto Cycle Intelligence lays out three independent decision columns — portfolio & cycle, on-chain risk, strategy impact — side by side, so it needs a wide landscape screen (1180 px minimum). On a phone the columns are cropped and the charts fall below a readable size.',
+      'Crypto Cycle Intelligence แสดงผลสามคอลัมน์ตัดสินใจเคียงกัน — พอร์ตและรอบตลาด, ความเสี่ยงบนเชน, ผลต่อกลยุทธ์ — จึงต้องใช้หน้าจอกว้างแนวนอน (อย่างน้อย 1180 px) บนมือถือคอลัมน์จะถูกตัดและกราฟเล็กจนอ่านยาก'],
+    'mb.ios': ['Tap the <b>aA</b> button in the address bar → <b>Request Desktop Website</b>.',
+      'กดปุ่ม <b>aA</b> ข้างช่องที่อยู่เว็บ → <b>Request Desktop Website</b>'],
+    'mb.android': ['Open the <b>⋮</b> menu → tick <b>Desktop site</b>.',
+      'เปิดเมนู <b>⋮</b> → เลือก <b>Desktop site</b>'],
+    'mb.cta': ['Continue to dashboard', 'เข้าใช้งานแดชบอร์ดต่อ'],
+    'mb.foot': ['Rotating to landscape and switching to desktop mode gives you the full three-column layout, hover tooltips and full-width cycle charts.',
+      'หมุนจอแนวนอนและเปิดโหมดเดสก์ท็อป จะได้เลย์เอาต์ 3 คอลัมน์เต็ม มี tooltip ตอนชี้ และกราฟรอบตลาดเต็มความกว้าง'],
+    'mb.reopen': ['DESKTOP MODE', 'โหมดเดสก์ท็อป'],
+
     /* ---------- credits ---------- */
     'method.credits': ['Credits', 'เครดิต'],
     'credit.kicker': ['DESIGNED & MAINTAINED BY', 'ออกแบบและดูแลโดย'],

@@ -241,6 +241,20 @@ check('layout: Esc returns to the 3-column view',
   !doc.body.classList.contains('is-focusing') && !doc.getElementById('colCenter').classList.contains('is-focus'));
 check('layout: no runtime errors after toggling', errors.length === 0, errors.slice(0, 2).join(' | '));
 
+// ---- mobile / desktop-mode notice
+check('mobile: silent on a desktop viewport', !window.APP.mobile.open());
+window.APP.mobile.show();
+check('mobile: notice opens with device-width layout',
+  window.APP.mobile.open() && doc.documentElement.getAttribute('data-mb-boot') === '1');
+check('mobile: recommends desktop mode', /desktop/i.test(doc.getElementById('mbTitle').textContent));
+check('mobile: gives per-platform instructions',
+  /Desktop Website/i.test(doc.getElementById('mbOverlay').textContent) &&
+  /Desktop site/i.test(doc.getElementById('mbOverlay').textContent));
+check('mobile: single continue action', doc.querySelectorAll('#mbOverlay .mb-actions button').length === 1);
+window.APP.mobile.hide(false);
+check('mobile: dismisses and restores the app',
+  !window.APP.mobile.open() && doc.documentElement.getAttribute('data-mb-boot') === null);
+
 console.log('\n--- console output captured ---');
 logs.slice(0, 8).forEach((l) => console.log('   ' + l));
 if (errors.length) { console.log('\nERRORS:'); errors.slice(0, 10).forEach((e) => console.log('  ' + e)); }

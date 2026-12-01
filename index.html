@@ -3,6 +3,26 @@
 <head>
 <meta charset="utf-8" />
 <meta name="viewport" content="width=device-width, initial-scale=1" />
+<script>
+/* Pre-paint handheld check: the terminal needs 1180 px, so a phone would just
+   see a shrunken desktop layout. Decide before first paint whether to show the
+   desktop-mode notice instead of the dashboard. */
+(function () {
+  try {
+    var ua = /Android|iPhone|iPod|iPad|Mobile|Silk|Opera Mini/i.test(navigator.userAgent || '');
+    var sw = Math.min((window.screen && screen.width) || 0, (window.screen && screen.height) || 0);
+    var mq = function (q) { try { return window.matchMedia(q).matches; } catch (e) { return false; } };
+    var hand = (mq('(pointer: coarse)') && mq('(hover: none)') && sw < 900) ||
+               (ua && sw > 0 && sw < 1000) ||
+               (!mq('(pointer: coarse)') && window.innerWidth > 0 && window.innerWidth < 720);
+    if (!hand) return;
+    var seen = null;
+    try { seen = JSON.parse(window.localStorage.getItem('cci.mobile.notice.v1') || 'null'); } catch (e) {}
+    if (seen && typeof seen.ts === 'number' && Date.now() - seen.ts < 30 * 24 * 3600 * 1000) return;
+    document.documentElement.setAttribute('data-mb-boot', '1');
+  } catch (e) {}
+})();
+</script>
 <title>Crypto Cycle Intelligence | Pre-Investment Risk &amp; Cycle Analyzer</title>
 <meta name="author" content="suseman team — developers behind $T0XHOOD" />
 <meta name="description" content="Crypto Cycle Intelligence — institutional-grade pre-investment risk and cycle analyzer for crypto assets. Unlock risk, holder concentration, funding sentiment and DCA vs lump-sum simulation." />
@@ -140,6 +160,37 @@
     </div>
   </section>
 </div>
+
+<!-- ══════════════ MOBILE / DESKTOP-MODE NOTICE ══════════════ -->
+<div class="mb-ov" id="mbOverlay">
+  <div class="mb-card" role="dialog" aria-modal="true" aria-labelledby="mbTitle" aria-describedby="mbBody">
+    <div class="mb-top">
+      <span class="mb-ico" aria-hidden="true">
+        <svg viewBox="0 0 24 24"><rect x="2.5" y="4.5" width="19" height="12.5" rx="1.8" stroke="currentColor" stroke-width="1.6" fill="none"/><path d="M8.5 20.5h7M12 17v3.5" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"/></svg>
+      </span>
+      <div>
+        <span class="mb-tag" data-i18n="mb.tag">LARGE SCREEN RECOMMENDED</span>
+        <h2 id="mbTitle" data-i18n="mb.title">This terminal is built for desktop</h2>
+      </div>
+    </div>
+    <p id="mbBody" data-i18n="mb.body">Crypto Cycle Intelligence lays out three independent decision columns (portfolio &amp; cycle, on-chain risk, strategy impact) side by side, so it needs a wide landscape screen — at least 1180&nbsp;px. On a phone the columns get cropped and the charts shrink below a readable size.</p>
+    <div class="mb-hints">
+      <div class="mb-hint">
+        <span class="mb-os">iOS · Safari</span>
+        <span data-i18n="mb.ios">Tap the <b>aA</b> button in the address bar → <b>Request Desktop Website</b>.</span>
+      </div>
+      <div class="mb-hint">
+        <span class="mb-os">Android · Chrome</span>
+        <span data-i18n="mb.android">Open the <b>⋮</b> menu → tick <b>Desktop site</b>.</span>
+      </div>
+    </div>
+    <div class="mb-actions">
+      <button type="button" class="mb-go" id="mbGo" data-i18n="mb.cta">Continue to dashboard</button>
+    </div>
+    <p class="mb-foot" data-i18n="mb.foot">Rotating to landscape and enabling desktop mode gives you the full three-column layout, hover tooltips and the cycle charts at full width.</p>
+  </div>
+</div>
+<button type="button" class="mb-reopen" id="mbReopen" hidden data-i18n="mb.reopen" title="Desktop mode">DESKTOP MODE</button>
 
 <!-- ══════════════ METHODOLOGY DRAWER ══════════════ -->
 <div class="drawer-scrim" id="drawerScrim" hidden></div>

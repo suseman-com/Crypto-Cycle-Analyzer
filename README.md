@@ -56,6 +56,14 @@ Directly under the control bar: the **current price of every asset you selected*
 - **DCA through previous bear markets** — same capital, monthly tranches through the drawdown vs a single entry at the cycle top.
 - **Six-gate pre-investment checklist** → combined risk, concentration, funding, altcoin cycle behaviour, DCA effectiveness, and an overall recommendation (**Favorable / Proceed with Caution / High Risk — Avoid or Reduce Size**) with a suggested position size, max position cap and review date.
 
+### Mobile / desktop-mode notice
+The terminal is laid out for ≥1180 px, so a phone would only see a cropped slice of one column. Handhelds get a full-screen card instead of the dashboard:
+
+- **"This terminal is built for desktop"** with the reason (three independent columns, 1180 px minimum) and the two ways to fix it — iOS Safari `aA → Request Desktop Website`, Android Chrome `⋮ → Desktop site`.
+- One primary action, **Continue to dashboard**; dismissing is remembered for 30 days (`cci.mobile.notice.v1`), and afterwards a small **DESKTOP MODE** pill sits in the corner so the card can be reopened.
+- Detection never trusts `innerWidth` (the 1180 px layout widens the layout viewport on phones): it uses the physical screen size plus `(pointer: coarse)` / `(hover: none)` and the UA. A desktop window squeezed below 720 px gets the same advice.
+- The decision is made by a tiny pre-paint script in `<head>`, so the card renders at true device width and the dashboard never flashes underneath. Dismissing reloads once so the browser can scale the wide layout to the device.
+
 ### Column rails (layout control)
 Every decision column has a slim header rail with two controls:
 
@@ -137,7 +145,7 @@ js/charts.js        dependency-free SVG charts (multi-line + bands, diverging ba
                     unlock timeline, DCA curves, sparklines) and hover/tooltip binding
 js/live.js          public-API sync + local snapshot cache (localStorage, 10 min TTL)
 js/app.js           state, rendering, event delegation, column rails, drawer
-tests/smoke.mjs     jsdom smoke test: boot, 75 render/interaction/snapshot/layout assertions
+tests/smoke.mjs     jsdom smoke test: boot, 82 render/interaction/snapshot/layout/mobile assertions
 tests/visual.mjs    optional puppeteer screenshot harness (needs a local chromium + a static
                     server; set PORT=8080 to reuse the preview server instead of :8765)
 scripts/build.mjs   assembles the deployable static bundle into dist/
@@ -198,7 +206,7 @@ npm install          # jsdom only, for the smoke test
 npm test             # boots the page in jsdom, asserts render + interaction + numeric ranges
 ```
 
-The smoke test asserts: no runtime errors, the product title, empty state, all three columns, the data-source statement, chart/gauge/table presence, absence of `NaN`/`Infinity`/`undefined` in the DOM, horizon/risk/capital/sim/cycle/range/log/legend/chip interactions, TH↔EN round-trip, drawer open/close, the footer order (data source last, credits present), the build stamp, the market price strip (hidden when empty, exact price, 24h direction, source label), column fold/focus layout, every asset's series and risk components staying inside their valid ranges, and the snapshot cache: hydrate applies cached prices, a fresh cache skips the network, a failed refresh keeps the cached data on screen, and a corrupted cache degrades safely.
+The smoke test asserts: no runtime errors, the product title, empty state, all three columns, the data-source statement, chart/gauge/table presence, absence of `NaN`/`Infinity`/`undefined` in the DOM, horizon/risk/capital/sim/cycle/range/log/legend/chip interactions, TH↔EN round-trip, drawer open/close, the footer order (data source last, credits present), the build stamp, the market price strip (hidden when empty, exact price, 24h direction, source label), column fold/focus layout, the mobile notice (silent on desktop, opens with device-width layout, per-platform instructions, dismiss restores the app), every asset's series and risk components staying inside their valid ranges, and the snapshot cache: hydrate applies cached prices, a fresh cache skips the network, a failed refresh keeps the cached data on screen, and a corrupted cache degrades safely.
 
 ---
 
