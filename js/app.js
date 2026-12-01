@@ -33,6 +33,109 @@
      helpers
      ============================================================ */
   var $ = function (s, r) { return (r || document).querySelector(s); };
+  /* ------------------------------------------------------------
+     column layout — each decision column can collapse to a rail
+     or expand to a full-viewport focus mode
+     ------------------------------------------------------------ */
+  var LAYOUT_KEY = 'cci.layout.v1';
+  var COLS = [
+    { id: 'colLeft',   key: 'left',   ratio: 1,    n: '01', title: 'col.left' },
+    { id: 'colCenter', key: 'center', ratio: 1.06, n: '02', title: 'col.center' },
+    { id: 'colRight',  key: 'right',  ratio: .96,  n: '03', title: 'col.right' }
+  ];
+  var layout = { collapsed: {}, focus: null };
+  var CI = {
+    expand: '<svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.45" stroke-linecap="round" stroke-linejoin="round"><path d="M6.1 2.4H2.4v3.7M9.9 13.6h3.7V9.9M13.6 6.1V2.4H9.9M2.4 9.9v3.7h3.7"/></svg>',
+    restore: '<svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.45" stroke-linecap="round" stroke-linejoin="round"><path d="M2.4 6.1h3.7V2.4M13.6 9.9H9.9v3.7M9.9 2.4v3.7h3.7M6.1 13.6V9.9H2.4"/></svg>',
+    fold: '<svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.45" stroke-linecap="round" stroke-linejoin="round"><path d="M4 6.3 8 2.7l4 3.6M4 9.7l4 3.6 4-3.6"/></svg>',
+    unfold: '<svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.45" stroke-linecap="round" stroke-linejoin="round"><path d="M4 2.7 8 6.3l4-3.6M4 13.3 8 9.7l4 3.6"/></svg>'
+  };
+  function attr(v) { return String(v).replace(/&/g, '&amp;').replace(/"/g, '&quot;'); }
+  function colBody(id) {
+    var col = document.getElementById(id);
+    if (!col) return document.createElement('div');
+    var body = col.querySelector('.col-body');
+    if (!body) {
+      body = document.createElement('div');
+      body.className = 'col-body';
+      col.appendChild(body);
+    }
+    return body;
+  }
+  function loadLayout() {
+    try {
+      var raw = window.localStorage.getItem(LAYOUT_KEY);
+      if (!raw) return;
+      var d = JSON.parse(raw);
+      if (d && d.collapsed) {
+        COLS.forEach(function (c) { if (d.collapsed[c.key]) layout.collapsed[c.key] = true; });
+      }
+    } catch (err) { /* storage blocked or corrupt — default layout is fine */ }
+  }
+  function saveLayout() {
+    try {
+      window.localStorage.setItem(LAYOUT_KEY, JSON.stringify({ v: 1, collapsed: layout.collapsed }));
+    } catch (err) { /* ignore */ }
+  }
+  function applyLayout() {
+    var grid = document.getElementById('deck');
+    COLS.forEach(function (c, i) {
+      var col = document.getElementById(c.id);
+      if (!col) return;
+      var isCol = !!layout.collapsed[c.key];
+      col.classList.toggle('is-collapsed', isCol);
+      col.classList.toggle('is-focus', layout.focus === c.key);
+      col.setAttribute('data-col', c.key);
+      /* the track width lives on the grid, so the custom property must too */
+      if (grid) {
+        if (isCol) grid.style.setProperty('--c' + (i + 1), '58px');
+        else grid.style.removeProperty('--c' + (i + 1));
+      }
+    });
+    document.body.classList.toggle('is-focusing', !!layout.focus);
+  }
+  function buildColHeads() {
+    COLS.forEach(function (c) {
+      var col = document.getElementById(c.id);
+      if (!col) return;
+      var head = col.querySelector('.col-head');
+      if (!head) {
+        head = document.createElement('div');
+        head.className = 'col-head';
+        col.insertBefore(head, col.firstChild);
+      }
+      var isCol = !!layout.collapsed[c.key];
+      var focused = layout.focus === c.key;
+      var lbl = function (k) { return attr(t(k)); };
+      head.innerHTML =
+        '<span class="col-idx" aria-hidden="true">' + c.n + '</span>' +
+        '<h2 class="col-title" title="' + attr(t(c.title)) + '">' + t(c.title) + '</h2>' +
+        '<div class="col-tools">' +
+          (focused ? '' :
+            '<button type="button" class="col-btn" data-colact="collapse" data-col="' + c.key + '"' +
+            ' aria-expanded="' + (!isCol) + '" aria-label="' + lbl(isCol ? 'col.unfold' : 'col.fold') + '"' +
+            ' title="' + lbl(isCol ? 'col.unfold' : 'col.fold') + '">' + (isCol ? CI.unfold : CI.fold) + '</button>') +
+          '<button type="button" class="col-btn' + (focused ? ' col-btn-text' : '') + '" data-colact="focus" data-col="' + c.key + '"' +
+          ' aria-pressed="' + focused + '" aria-label="' + lbl(focused ? 'col.restore' : 'col.expand') + '"' +
+          ' title="' + lbl(focused ? 'col.restore' : 'col.expand') + '">' + (focused ? CI.restore + '<span>' + t('col.back') + '</span>' : CI.expand) + '</button>' +
+        '</div>';
+    });
+    applyLayout();
+  }
+  function toggleCol(act, key) {
+    if (act === 'focus') {
+      layout.focus = layout.focus === key ? null : key;
+    } else if (act === 'collapse') {
+      if (layout.collapsed[key]) delete layout.collapsed[key];
+      else layout.collapsed[key] = true;
+      if (layout.focus === key && layout.collapsed[key]) layout.focus = null;
+      saveLayout();
+    } else if (act === 'unfocus') {
+      layout.focus = null;
+    }
+    applyLayout();
+    render();
+  }
   function cw(colId) {
     var el = document.getElementById(colId);
     var w = el ? el.clientWidth : 0;
@@ -172,7 +275,7 @@
   function renderLeft() {
     var col = document.getElementById('colLeft');
     var list = toks();
-    if (!list.length) { col.innerHTML = emptyCard('left', true); return; }
+    if (!list.length) { colBody('colLeft').innerHTML = emptyCard('left', true); return; }
     var W = cw('colLeft');
     var pf = M.portfolio(list, state.capital, state.horizon);
     var html = '';
@@ -322,7 +425,7 @@
       '<div class="card-sub" style="margin-top:5px;font-size:8.4px">' + t('chart.hint') + '</div>' +
       '</div>';
 
-    col.innerHTML = html;
+    colBody(col.id).innerHTML = html;
     C.bind(col);
   }
 
@@ -336,7 +439,7 @@
   function renderCenter() {
     var col = document.getElementById('colCenter');
     var list = toks();
-    if (!list.length) { col.innerHTML = emptyCard('center'); return; }
+    if (!list.length) { colBody('colCenter').innerHTML = emptyCard('center'); return; }
     var W = cw('colCenter');
     var risk = M.aggregateRisk(list, state.risk);
     var html = '';
@@ -481,7 +584,7 @@
       (liqTier === 'thin' ? '<div class="card-sub" style="color:var(--amber);margin-top:4px;font-size:8.4px;line-height:1.35">' + t('liq.exitWarn') + '</div>' : '') +
       '</div></div></div>';
 
-    col.innerHTML = html;
+    colBody(col.id).innerHTML = html;
     C.bind(col);
   }
   function comp(name, w, val, color) {
@@ -500,7 +603,7 @@
   function renderRight() {
     var col = document.getElementById('colRight');
     var list = toks();
-    if (!list.length) { col.innerHTML = emptyCard('right'); return; }
+    if (!list.length) { colBody('colRight').innerHTML = emptyCard('right'); return; }
     var W = cw('colRight');
     var html = '';
 
@@ -608,7 +711,7 @@
       '<div><div class="k">' + t('reco.review') + '</div><div class="v warn">' + (nextDays < 999 ? nextDays + t('c.d') : '90' + t('c.d')) + '</div></div>' +
       '</div></div></div>';
 
-    col.innerHTML = html;
+    colBody(col.id).innerHTML = html;
     C.bind(col);
   }
 
@@ -762,6 +865,7 @@
      RENDER
      ============================================================ */
   function render() {
+    buildColHeads();
     renderChrome();
     renderLeft();
     renderCenter();
@@ -932,12 +1036,23 @@
       window.LIVE.sync(state.tokens, { force: true });
     });
 
+    /* column rails — collapse / full-width focus */
+    document.addEventListener('click', function (e) {
+      var b = e.target && e.target.closest ? e.target.closest('[data-colact]') : null;
+      if (!b) return;
+      e.preventDefault();
+      toggleCol(b.getAttribute('data-colact'), b.getAttribute('data-col'));
+    });
+
     /* drawer */
     $('#methodBtn').addEventListener('click', openDrawer);
     $('#drawerClose').addEventListener('click', closeDrawer);
     $('#drawerScrim').addEventListener('click', closeDrawer);
     document.addEventListener('keydown', function (e) {
-      if (e.key === 'Escape') closeDrawer();
+      if (e.key === 'Escape') {
+        if (layout.focus) { toggleCol('unfocus'); return; }
+        closeDrawer();
+      }
       if (e.key === '/' && document.activeElement !== input && !e.metaKey && !e.ctrlKey) {
         e.preventDefault(); input.focus();
       }
@@ -969,6 +1084,7 @@
      ============================================================ */
   function boot() {
     window.I18N.apply();
+    loadLayout();
     /* paint from the snapshot first — a re-open shows data instantly
        and skips the network entirely while the snapshot is fresh */
     window.LIVE.hydrate();

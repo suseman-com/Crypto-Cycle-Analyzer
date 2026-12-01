@@ -16,6 +16,16 @@
     ],
     'ds.badge': ['PUBLIC APIs ONLY', 'เฉพาะ API สาธารณะ'],
 
+    /* ---------- column rails ---------- */
+    'col.left': ['Portfolio & Cycle', 'พอร์ตและรอบตลาด'],
+    'col.center': ['On-chain & Unlock Risk', 'ความเสี่ยงบนเชนและปลดล็อก'],
+    'col.right': ['Strategy & Decision', 'กลยุทธ์และการตัดสินใจ'],
+    'col.fold': ['Collapse this column', 'ย่อคอลัมน์นี้'],
+    'col.unfold': ['Expand this column back', 'ขยายคอลัมน์นี้กลับ'],
+    'col.expand': ['Expand to full screen', 'ขยายเต็มหน้าจอ'],
+    'col.restore': ['Back to 3-column view (Esc)', 'กลับมุมมอง 3 คอลัมน์ (Esc)'],
+    'col.back': ['3-column view', 'มุมมอง 3 คอลัมน์'],
+
     /* ---------- controls ---------- */
     'ctrl.tokenSearch': ['TOKEN SEARCH', 'ค้นหาโทเคน'],
     'ctrl.multi': ['multi-select', 'เลือกได้หลายตัว'],

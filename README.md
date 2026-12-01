@@ -53,6 +53,14 @@ Everything runs in the browser: `index.html`, `styles.css` and five plain script
 - **DCA through previous bear markets** — same capital, monthly tranches through the drawdown vs a single entry at the cycle top.
 - **Six-gate pre-investment checklist** → combined risk, concentration, funding, altcoin cycle behaviour, DCA effectiveness, and an overall recommendation (**Favorable / Proceed with Caution / High Risk — Avoid or Reduce Size**) with a suggested position size, max position cap and review date.
 
+### Column rails (layout control)
+Every decision column has a slim header rail with two controls:
+
+- **Fold** — collapses the column into a 58 px vertical rail (title rotated, rest of the grid reclaims the space). State is remembered in `localStorage` under `cci.layout.v1`, so a re-open keeps your layout.
+- **Expand** — blows the column up to a full-viewport focus mode; the other two columns step aside, charts re-measure and re-render at the wider width, and a labelled **3-COLUMN VIEW** button (or `Esc`) returns you to the deck.
+
+All controls are real `<button>`s with `aria-expanded` / `aria-pressed` and tooltips, so they work from the keyboard.
+
 ### Bottom bar
 Behavioural warning ("strong performance in a bull market does not equal investment skill"), combined risk overview with sparkline, live behavioural-bias alerts (recency, FOMO, anchoring, loss aversion, concentration bias, survivorship bias, unlock blindness, overconfidence), and the disclaimer.
 
@@ -120,8 +128,8 @@ js/model.js         analytical engine: price paths, cycles, metrics, unlocks, fu
 js/charts.js        dependency-free SVG charts (multi-line + bands, diverging bars, gauge,
                     unlock timeline, DCA curves, sparklines) and hover/tooltip binding
 js/live.js          public-API sync + local snapshot cache (localStorage, 10 min TTL)
-js/app.js           state, rendering, event delegation, methodology drawer
-tests/smoke.mjs     jsdom smoke test: boot, 53 render/interaction/snapshot assertions, numeric ranges
+js/app.js           state, rendering, event delegation, column rails, drawer
+tests/smoke.mjs     jsdom smoke test: boot, 61 render/interaction/snapshot/layout assertions
 tests/visual.mjs    optional puppeteer screenshot harness (needs a local chromium + a static
                     server; set PORT=8080 to reuse the preview server instead of :8765)
 scripts/build.mjs   assembles the deployable static bundle into dist/

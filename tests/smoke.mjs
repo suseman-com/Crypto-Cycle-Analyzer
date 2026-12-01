@@ -181,6 +181,35 @@ check('snapshot: corrupted cache degrades safely', LIVE.hydrate() === false);
 LIVE._storage(mem);
 window.MODEL.reset();
 
+// ---- column rails: collapse / full-screen focus
+const click = (el) => el.dispatchEvent(new window.MouseEvent('click', { bubbles: true }));
+const deck = doc.getElementById('deck');
+check('layout: three column rails', doc.querySelectorAll('.col-head').length === 3);
+check('layout: fold + focus controls on every column', doc.querySelectorAll('[data-colact="collapse"]').length === 3 && doc.querySelectorAll('[data-colact="focus"]').length === 3);
+
+click(doc.querySelector('#colLeft [data-colact="collapse"]'));
+check('layout: column collapses to a rail',
+  doc.getElementById('colLeft').classList.contains('is-collapsed') && deck.style.getPropertyValue('--c1') === '58px',
+  deck.style.getPropertyValue('--c1'));
+
+click(doc.querySelector('#colLeft [data-colact="collapse"]'));
+check('layout: column restores from the rail',
+  !doc.getElementById('colLeft').classList.contains('is-collapsed') && deck.style.getPropertyValue('--c1') === '',
+  deck.style.getPropertyValue('--c1'));
+
+click(doc.querySelector('#colCenter [data-colact="focus"]'));
+check('layout: focus fills the viewport',
+  doc.getElementById('colCenter').classList.contains('is-focus') && doc.body.classList.contains('is-focusing'));
+check('layout: focus offers a labelled way back',
+  /3-column/i.test(doc.querySelector('#colCenter [data-colact="focus"]').textContent) ||
+  doc.querySelector('#colCenter [data-colact="focus"]').getAttribute('aria-pressed') === 'true');
+check('layout: content still rendered while focused', doc.querySelectorAll('#colCenter svg').length > 0);
+
+doc.dispatchEvent(new window.KeyboardEvent('keydown', { key: 'Escape', bubbles: true }));
+check('layout: Esc returns to the 3-column view',
+  !doc.body.classList.contains('is-focusing') && !doc.getElementById('colCenter').classList.contains('is-focus'));
+check('layout: no runtime errors after toggling', errors.length === 0, errors.slice(0, 2).join(' | '));
+
 console.log('\n--- console output captured ---');
 logs.slice(0, 8).forEach((l) => console.log('   ' + l));
 if (errors.length) { console.log('\nERRORS:'); errors.slice(0, 10).forEach((e) => console.log('  ' + e)); }
