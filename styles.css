@@ -843,6 +843,10 @@ body.is-focusing .insightbar{opacity:.25;pointer-events:none}
   .grid{grid-template-columns:var(--c1,1fr) var(--c2,1.03fr) var(--c3,.93fr)}
   .metric-grid{grid-template-columns:repeat(2,1fr)}
 }
+@media (max-width:1320px){
+  .footbar{grid-template-columns:minmax(0,1fr)}
+  .credit{flex-direction:row;align-items:center;gap:8px;justify-content:flex-start}
+}
 @media (max-height:820px){
   .footbar{margin-top:7px}
   .datasource{padding:5px 11px}
