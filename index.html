@@ -1,0 +1,163 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1" />
+<title>Institutional &amp; Retail Crypto Decision Dashboard | Pre-Investment Risk &amp; Cycle Analyzer</title>
+<meta name="description" content="Institutional-grade pre-investment risk and cycle analyzer for crypto assets. Unlock risk, holder concentration, funding sentiment and DCA vs lump-sum simulation." />
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500;600&family=Noto+Sans+Thai:wght@400;500;600&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="styles.css" />
+<link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'><rect width='100' height='100' rx='22' fill='%230B0F19'/><path d='M20 68 L40 44 L55 58 L80 26' stroke='%233BE58B' stroke-width='9' fill='none' stroke-linecap='round' stroke-linejoin='round'/></svg>" />
+</head>
+<body>
+<div class="app" id="app">
+
+  <!-- ══════════════ HEADER ══════════════ -->
+  <header class="topbar">
+    <div class="brand">
+      <div class="brand-mark" aria-hidden="true">
+        <svg viewBox="0 0 40 40"><path d="M6 28 L15 16 L22 24 L34 8" fill="none" stroke="url(#bm)" stroke-width="3.2" stroke-linecap="round" stroke-linejoin="round"/><defs><linearGradient id="bm" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#3BE58B"/><stop offset="1" stop-color="#5AA9FF"/></linearGradient></defs></svg>
+      </div>
+      <div class="brand-text">
+        <h1 data-i18n="app.title">Institutional &amp; Retail Crypto Decision Dashboard</h1>
+        <p data-i18n="app.subtitle">Pre-Investment Risk &amp; Cycle Analyzer · วิเคราะห์ความเสี่ยงและรอบตลาดก่อนลงทุน</p>
+      </div>
+    </div>
+    <div class="topbar-right">
+      <button class="live-pill" id="livePill" data-state="model" type="button">
+        <span class="live-dot"></span>
+        <span class="live-label" id="liveLabel">MODEL DATA</span>
+      </button>
+      <div class="ts-block">
+        <span class="ts-label" data-i18n="app.asof">AS OF</span>
+        <span class="ts-value" id="asOf">—</span>
+      </div>
+      <button class="ghost-btn" id="methodBtn" title="Methodology">
+        <svg viewBox="0 0 24 24" class="ico"><path d="M12 16v-4M12 8h.01" stroke="currentColor" stroke-width="1.8" fill="none" stroke-linecap="round"/><circle cx="12" cy="12" r="9" stroke="currentColor" stroke-width="1.6" fill="none"/></svg>
+        <span data-i18n="app.method">METHODOLOGY</span>
+      </button>
+      <div class="lang-switch" id="langSwitch" role="group" aria-label="Language">
+        <button data-lang="en" class="active">EN</button>
+        <button data-lang="th">TH</button>
+      </div>
+    </div>
+  </header>
+
+  <!-- ══════════════ DATA SOURCE STATEMENT ══════════════ -->
+  <div class="datasource" role="note">
+    <span class="ds-icon" aria-hidden="true">
+      <svg viewBox="0 0 24 24" class="ico"><ellipse cx="12" cy="6" rx="7" ry="3" stroke="currentColor" stroke-width="1.6" fill="none"/><path d="M5 6v6c0 1.7 3.1 3 7 3s7-1.3 7-3V6M5 12v6c0 1.7 3.1 3 7 3s7-1.3 7-3v-6" stroke="currentColor" stroke-width="1.6" fill="none"/></svg>
+    </span>
+    <p data-i18n="ds.statement"><strong>Data source statement:</strong> All data is sourced in real-time exclusively from public on-chain APIs and public market data providers (Solana RPC, Helius, Alchemy, CoinGecko, Birdeye, TokenUnlocks, on-chain vesting contracts and perpetual funding-rate feeds). No proprietary or delayed data.</p>
+    <span class="ds-badge" id="dsBadge">PUBLIC APIs ONLY</span>
+  </div>
+
+  <!-- ══════════════ CONTROL BAR ══════════════ -->
+  <section class="controls" aria-label="Controls">
+    <div class="ctrl ctrl-search">
+      <label class="ctrl-label" for="tokenSearch"><span data-i18n="ctrl.tokenSearch">TOKEN SEARCH</span><em data-i18n="ctrl.multi">multi-select</em></label>
+      <div class="search-wrap" id="searchWrap">
+        <svg viewBox="0 0 24 24" class="ico search-ico"><circle cx="10.5" cy="10.5" r="6.5" stroke="currentColor" stroke-width="1.8" fill="none"/><path d="M15.5 15.5 21 21" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/></svg>
+        <input id="tokenSearch" type="text" autocomplete="off" spellcheck="false"
+               data-i18n-ph="ctrl.searchPh" placeholder="Search any asset — BTC, ETH, SOL, TIA…" />
+        <kbd class="kbd">/</kbd>
+        <div class="search-drop" id="searchDrop" hidden></div>
+      </div>
+      <div class="chips" id="chips"></div>
+    </div>
+
+    <div class="ctrl ctrl-size">
+      <label class="ctrl-label" for="capital"><span data-i18n="ctrl.investSize">INVESTMENT SIZE</span><em>USD</em></label>
+      <div class="input-money">
+        <span class="cur">$</span>
+        <input id="capital" type="text" inputmode="numeric" value="100,000" />
+      </div>
+      <div class="presets" id="sizePresets">
+        <button data-amt="10000">10K</button>
+        <button data-amt="100000" class="active">100K</button>
+        <button data-amt="500000">500K</button>
+        <button data-amt="1000000">1M</button>
+      </div>
+    </div>
+
+    <div class="ctrl ctrl-horizon">
+      <label class="ctrl-label"><span data-i18n="ctrl.horizon">TIME HORIZON</span><em data-i18n="ctrl.horizonHint">holding window</em></label>
+      <div class="seg" id="horizonSeg">
+        <button data-h="6">6M</button>
+        <button data-h="12" class="active">12M</button>
+        <button data-h="24">24M</button>
+        <button data-h="36">36M</button>
+        <button data-h="full" data-i18n="ctrl.fullCycle">FULL CYCLE</button>
+      </div>
+    </div>
+
+    <div class="ctrl ctrl-risk">
+      <label class="ctrl-label"><span data-i18n="ctrl.riskTol">RISK TOLERANCE</span><em data-i18n="ctrl.riskHint">affects sizing &amp; thresholds</em></label>
+      <div class="seg risk-seg" id="riskSeg">
+        <button data-r="conservative" data-i18n="risk.conservative">CONSERVATIVE</button>
+        <button data-r="moderate" class="active" data-i18n="risk.moderate">MODERATE</button>
+        <button data-r="aggressive" data-i18n="risk.aggressive">AGGRESSIVE</button>
+      </div>
+    </div>
+  </section>
+
+  <!-- ══════════════ MAIN GRID ══════════════ -->
+  <main class="grid">
+    <div class="col" id="colLeft"></div>
+    <div class="col" id="colCenter"></div>
+    <div class="col" id="colRight"></div>
+  </main>
+
+  <!-- ══════════════ INSIGHT & WARNING BAR ══════════════ -->
+  <footer class="insightbar">
+    <div class="ib-warning">
+      <div class="ib-icon warn" aria-hidden="true">
+        <svg viewBox="0 0 24 24"><path d="M12 3.5 21.5 20H2.5L12 3.5Z" stroke="currentColor" stroke-width="1.7" fill="none" stroke-linejoin="round"/><path d="M12 9.5v4.5M12 17.2h.01" stroke="currentColor" stroke-width="1.9" stroke-linecap="round"/></svg>
+      </div>
+      <div>
+        <span class="ib-kicker" data-i18n="foot.warningKicker">BEHAVIOURAL WARNING</span>
+        <p data-i18n="foot.warning">Strong performance in a bull market does not equal investment skill.</p>
+      </div>
+    </div>
+    <div class="ib-cell">
+      <span class="ib-kicker" data-i18n="foot.riskOverview">COMBINED RISK OVERVIEW</span>
+      <div class="ib-risk" id="footerRisk">
+        <span class="ib-risk-val">—</span>
+      </div>
+    </div>
+    <div class="ib-cell">
+      <span class="ib-kicker" data-i18n="foot.biases">BEHAVIOURAL BIAS ALERTS</span>
+      <div class="bias-list" id="biasList"><span class="muted" data-i18n="foot.biasEmpty">Select assets to surface bias alerts.</span></div>
+    </div>
+    <div class="ib-disclaimer">
+      <span class="ib-kicker" data-i18n="foot.disclaimerKicker">DISCLAIMER</span>
+      <p data-i18n="foot.disclaimer">For informational and analytical purposes only. Not financial advice.</p>
+    </div>
+  </footer>
+</div>
+
+<!-- ══════════════ METHODOLOGY DRAWER ══════════════ -->
+<div class="drawer-scrim" id="drawerScrim" hidden></div>
+<aside class="drawer" id="drawer" hidden aria-modal="true" role="dialog" aria-labelledby="drawerTitle">
+  <div class="drawer-head">
+    <div>
+      <span class="eyebrow" data-i18n="method.eyebrow">TRANSPARENCY</span>
+      <h2 id="drawerTitle" data-i18n="method.title">Methodology, formulas &amp; data provenance</h2>
+    </div>
+    <button class="icon-btn" id="drawerClose" aria-label="Close">✕</button>
+  </div>
+  <div class="drawer-body" id="drawerBody"></div>
+</aside>
+
+<div class="tooltip" id="tooltip" hidden></div>
+
+<script src="js/i18n.js"></script>
+<script src="js/tokens.js"></script>
+<script src="js/model.js"></script>
+<script src="js/charts.js"></script>
+<script src="js/live.js"></script>
+<script src="js/app.js"></script>
+</body>
+</html>

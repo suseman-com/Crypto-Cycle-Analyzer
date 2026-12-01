@@ -1,0 +1,7 @@
+node_modules/
+shots/
+.smoke.html
+.probe.html
+.risk.html
+*.log
+.DS_Store

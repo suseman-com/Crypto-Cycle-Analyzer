@@ -1,1 +1,144 @@
-# Crypto-Cycle-Analyzer
+# Crypto Cycle Analyzer
+
+**Institutional & Retail Crypto Decision Dashboard** — a pre-investment risk and cycle analyzer for people making real allocation decisions, not screenshots of green candles.
+
+A single-page, zero-build, dependency-free terminal-style dashboard: pick assets, size a position, and get a weighted risk score, unlock pressure, holder concentration, funding sentiment, cycle-relative performance and a DCA-vs-lump-sum backtest — before the money moves.
+
+![Dashboard preview](docs/preview.png)
+
+---
+
+## Quick start
+
+```bash
+# any static server works — the app has no build step and no runtime dependencies
+python3 -m http.server 8080 --bind 0.0.0.0
+# → http://localhost:8080
+```
+
+or `npm start` (same thing), then open the printed URL.
+
+Everything runs in the browser: `index.html`, `styles.css` and five plain scripts. No bundler, no framework, no `npm install` required to use it.
+
+---
+
+## What it does
+
+### Top control bar
+- **Multi-select asset search** — 30 assets across L1 / L2 / DeFi / Oracle / AI / Infra / Meme, with keyboard navigation (`/` to focus, `↑ ↓` to move, `Enter` to add, `Esc` to close). No pre-loaded examples: the universe starts empty and you build it.
+- **Removable chips** for the current selection (up to 8 assets).
+- **Investment size** with quick presets, **time horizon** (6M / 12M / 24M / 36M / full cycle) and **risk tolerance** (Conservative / Moderate / Aggressive), which shifts the risk bands, the position cap and the suggested size.
+
+### Left — portfolio performance & cycle analysis
+| Module | What it answers |
+| --- | --- |
+| Portfolio summary | Initial capital → peak value → current value, with absolute and percentage returns and distance from peak |
+| Equity curve | Daily equal-weight basket path with cycle-phase shading |
+| Key metrics | CAGR, annualised volatility, max drawdown, cycle relative strength vs BTC |
+| Bull vs bear table | Per-asset average return in every completed bull and bear phase, plus payoff asymmetry |
+| Cycle matrix | Per-phase returns (Bull / Distribution / Bear / Accumulation) across cycle 1 (2016–18), cycle 2 (2019–22) and cycle 3 (2023–26), heat-coloured, with `ALL` aggregation |
+| Price history | Multi-line log chart normalised to 100 at window start, with cycle bands, boundary markers and a hover crosshair |
+
+### Center — on-chain & unlock risk
+- **Combined risk score** — 0–100 composite on a gauge, with per-component bars and the live arithmetic behind the score.
+- **Holder concentration** — top-10 / top-50 supply share, whale-risk level, retail float estimate.
+- **Perpetual funding** — current 8h rate, annualised rate, 180-day history and a sentiment read (neutral → mild long bias → elevated leverage → extreme greed / negative).
+- **Unlock calendar** — 12-month timeline sized by unlock percentage, next-event countdown, event list by holder class (team / investors / ecosystem / foundation / airdrop).
+- **Cumulative overhang & liquidity** — 3 / 6 / 12-month supply increase, unlock value, days-of-volume absorption, turnover, depth vs. your order size and estimated exit slippage.
+
+### Right — strategy impact & decision support
+- **DCA vs lump sum** on real price history: final value, average cost basis vs today, max drawdown of each strategy, drawdown protection and opportunity cost. Windows: current horizon, through the 2022 bear, through the 2018 bear.
+- **DCA through previous bear markets** — same capital, monthly tranches through the drawdown vs a single entry at the cycle top.
+- **Six-gate pre-investment checklist** → combined risk, concentration, funding, altcoin cycle behaviour, DCA effectiveness, and an overall recommendation (**Favorable / Proceed with Caution / High Risk — Avoid or Reduce Size**) with a suggested position size, max position cap and review date.
+
+### Bottom bar
+Behavioural warning ("strong performance in a bull market does not equal investment skill"), combined risk overview with sparkline, live behavioural-bias alerts (recency, FOMO, anchoring, loss aversion, concentration bias, survivorship bias, unlock blindness, overconfidence), and the disclaimer.
+
+---
+
+## The risk model
+
+```
+Combined Risk Score = 0.40 × Unlock Risk
+                    + 0.35 × Concentration Risk
+                    + 0.25 × Funding Risk
+```
+
+| Component | Formula |
+| --- | --- |
+| Unlock Risk | `(Unlock Amount ÷ Circulating Supply × 100) × (30 ÷ Days Until Unlock) × Volatility Multiplier (1.0–2.0)` |
+| Concentration Risk | `Top-10 Holder % × 1.5` (capped 0–100) |
+| Funding Risk | `|Funding Rate| × 100 × Direction Multiplier` (positive funding is penalised harder) |
+
+Score bands — `< 20` low (green), `20–40` medium (amber), `> 40` high (red) for the Moderate profile; the Conservative and Aggressive profiles shift the bands to `15/35` and `26/48`.
+
+**Normalisers are disclosed in-app** (Methodology drawer): unlock score ×8, funding score ×1,700 per 1% of 8-hour funding (so 0.01% ≈ 11% APR ≈ 17/100). Every component is normalised to 0–100 *before* weighting, so the composite is comparable across assets.
+
+---
+
+## Data provenance — read this
+
+The data-source statement is shown in the header, and it is honoured literally:
+
+- The app attempts to fetch live prices from **public provider APIs directly in the browser** (CoinGecko's public endpoint is CORS-enabled). When that succeeds the badge reads **LIVE · PUBLIC API**.
+- When the endpoint is unreachable — offline, CORS-blocked, geo-blocked, rate-limited — it degrades to a **deterministic analytical model** and says so: the header pill reads `MODEL DATA · FALLBACK` and the data-source badge reads `PUBLIC API · MODEL FALLBACK`. Click the pill to retry.
+- The fallback is a **cycle-calibrated model**, not scraped history: halving-anchored phases (2016–18, 2019–22, 2023–26) with per-phase log-drift and volatility, a shared market factor for cross-sectional coherence, mean-reverting noise for realistic daily volatility, a Brownian bridge so phase amplitudes stay calibrated, and discrete shock windows (COVID, May 2021, FTX, Aug 2024, Feb 2025). Each asset is scaled to its quoted price, so live prices and model prices stay consistent with the same cycle shape.
+- **The fallback is never presented as live data.** Unlock schedules, holder concentration and funding are model-derived in fallback mode; in live mode prices and market caps are overridden by the API response (see `js/live.js`).
+
+Sign the app up to any provider you prefer by editing `js/live.js` — the sync layer is a single `fetch`.
+
+---
+
+## Bilingual (EN / ไทย)
+
+The `EN | TH` switch re-renders every label, including the checklist rationales, the bias alerts, the recommendation text and the whole methodology drawer. Numerals, tickers and units stay latin for scan-ability, as on a trading desk.
+
+---
+
+## Project structure
+
+```
+index.html          shell, static labels (data-i18n hooks), control bar, drawer
+styles.css          design system — dark terminal glassmorphism (#0B0F19), 3-column grid
+js/i18n.js          EN/TH dictionary + interpolating t() helper
+js/tokens.js        asset universe: 30 assets, supply, concentration, funding, unlock profile
+js/model.js         analytical engine: price paths, cycles, metrics, unlocks, funding,
+                    risk scoring, portfolio, DCA simulation, formatters
+js/charts.js        dependency-free SVG charts (multi-line + bands, diverging bars, gauge,
+                    unlock timeline, DCA curves, sparklines) and hover/tooltip binding
+js/live.js          public-API sync layer with transparent fallback
+js/app.js           state, rendering, event delegation, methodology drawer
+tests/smoke.mjs     jsdom smoke test: boot, 45 render/interaction assertions, numeric ranges
+tests/visual.mjs    optional puppeteer screenshot harness (needs a local chromium)
+```
+
+### Design notes
+- Landscape-first, `1180px` minimum width, columns scroll independently so every module stays readable at 1280×800 and above.
+- Typography: Inter + JetBrains Mono (tabular numerals) + Noto Sans Thai, with system fallbacks for offline use.
+- Colour semantics are strict: green/red only ever mean up/down or low/high risk; amber is "needs attention"; blue is neutral information.
+- Charts are hand-rolled SVG — fixed `viewBox`, no canvas, no chart library, ~600 bytes of layout code each, crisp at any zoom.
+
+---
+
+## Testing
+
+```bash
+npm install          # jsdom only, for the smoke test
+npm test             # boots the page in jsdom, asserts render + interaction + numeric ranges
+```
+
+The smoke test asserts: no runtime errors, empty state, all three columns, the data-source statement, chart/gauge/table presence, absence of `NaN`/`Infinity`/`undefined` in the DOM, horizon/risk/capital/sim/cycle/range/log/legend/chip interactions, TH↔EN round-trip, drawer open/close, and that every asset's series and risk components stay inside their valid ranges.
+
+---
+
+## Limitations
+
+- Top-holder wallets are not entity-clustered (exchange cold storage and foundations inflate top-10 percentages — the UI says so).
+- Unlock schedules rely on public vesting contracts and can change.
+- Funding is a single-venue snapshot, not a cross-venue median.
+- Fallback price history is a calibrated model, not an exchange archive.
+- No fees, slippage or taxes in the DCA backtest; historical cycle behaviour does not guarantee future returns.
+
+---
+
+**Disclaimer.** For informational and analytical purposes only. Not financial advice.

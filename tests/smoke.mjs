@@ -1,0 +1,152 @@
+import jsdomPkg from 'jsdom';
+const { JSDOM, VirtualConsole } = jsdomPkg;
+import fs from 'fs';
+import path from 'path';
+
+const root = path.resolve(process.cwd());
+const errors = [];
+const logs = [];
+
+// strip remote font links so the harness stays offline; local js/css still load
+const html = fs.readFileSync(path.join(root, 'index.html'), 'utf8')
+  .replace(/<link[^>]*fonts\.(googleapis|gstatic)[^>]*>/g, '');
+const tmp = path.join(root, '.smoke.html');
+fs.writeFileSync(tmp, html);
+
+const vc = new VirtualConsole();
+vc.on('jsdomError', (e) => errors.push('jsdomError: ' + e.message));
+vc.on('error', (...a) => errors.push('console.error: ' + a.join(' ')));
+vc.on('warn', (...a) => logs.push('warn: ' + a.join(' ')));
+vc.on('log', (...a) => logs.push('log: ' + a.join(' ')));
+
+const dom = await JSDOM.fromFile(tmp, {
+  runScripts: 'dangerously',
+  resources: 'usable',
+  pretendToBeVisual: true,
+  virtualConsole: vc,
+  url: 'file://' + root + '/.smoke.html'
+});
+
+const { window } = dom;
+await new Promise((r) => {
+  if (window.document.readyState === 'complete') r();
+  else window.addEventListener('load', r);
+});
+// give scripts a tick
+await new Promise((r) => setTimeout(r, 120));
+
+const doc = window.document;
+const state = window.APP.state;
+const fail = [];
+function check(name, cond, extra) {
+  if (!cond) fail.push(name + (extra ? ' → ' + extra : ''));
+  console.log((cond ? '  ok  ' : '  FAIL') + '  ' + name + (extra ? '  [' + extra + ']' : ''));
+}
+
+check('boot: no runtime errors', errors.length === 0, errors.slice(0, 3).join(' | '));
+check('empty state rendered (no preloaded tokens)', state.tokens.length === 0);
+check('left column has empty state', /empty/.test(doc.getElementById('colLeft').innerHTML));
+check('data source statement visible', /Data source statement/.test(doc.querySelector('.datasource').textContent));
+check('3 columns exist', !!doc.getElementById('colLeft') && !!doc.getElementById('colCenter') && !!doc.getElementById('colRight'));
+check('footer disclaimer', /Not financial advice/.test(doc.querySelector('.insightbar').textContent));
+
+// ---- select tokens
+['BTC', 'ETH', 'SOL', 'TIA', 'ARB', 'PEPE'].forEach((s) => window.APP.add(s));
+await new Promise((r) => setTimeout(r, 60));
+
+const L = doc.getElementById('colLeft').innerHTML;
+const Cc = doc.getElementById('colCenter').innerHTML;
+const R = doc.getElementById('colRight').innerHTML;
+
+check('6 chips rendered', doc.querySelectorAll('.chip').length === 6, String(doc.querySelectorAll('.chip').length));
+check('left: portfolio summary', /INITIAL CAPITAL/.test(L));
+check('left: bull vs bear table', /BEAR AVG/.test(L) || /Bear/.test(L));
+check('left: cycle matrix heat cells', (L.match(/class="heat"/g) || []).length >= 18, String((L.match(/class="heat"/g) || []).length));
+check('left: key metrics', /CAGR/.test(L) && /MAX DRAWDOWN/.test(L));
+check('left: price svg', (L.match(/<svg/g) || []).length >= 2);
+check('center: risk gauge', /gauge-svg/.test(Cc));
+check('center: components', /0\.40/.test(Cc) && /0\.35/.test(Cc) && /0\.25/.test(Cc));
+check('center: concentration', /TOP 10 HOLDERS/.test(Cc));
+check('center: funding', /FUNDING|Funding/.test(Cc));
+check('center: unlock timeline', /unlock-strip/.test(Cc));
+check('center: liquidity', /LIQUIDITY/.test(Cc));
+check('right: dca cards', doc.querySelectorAll('.dca-card').length === 2);
+check('right: checklist rows', doc.querySelectorAll('.check').length === 5, String(doc.querySelectorAll('.check').length));
+check('right: recommendation', doc.querySelectorAll('.reco').length === 1);
+check('footer risk populated', !/Awaiting selection/.test(doc.getElementById('footerRisk').innerHTML));
+check('biases rendered', doc.querySelectorAll('.bias').length > 0);
+
+const all = L + Cc + R + doc.body.innerHTML;
+check('no NaN', !/NaN/.test(all));
+check('no Infinity', !/Infinity/.test(all));
+check('no [object Object]', !/\[object Object\]/.test(all));
+check('no undefined', !/undefined/.test(all));
+
+// ---- interactions
+doc.querySelector('#horizonSeg [data-h="24"]').click();
+check('horizon switch', state.horizon === '24');
+doc.querySelector('#riskSeg [data-r="aggressive"]').click();
+check('risk switch', state.risk === 'aggressive');
+doc.querySelector('[data-amt="500000"]').click();
+check('capital preset', state.capital === 500000);
+doc.querySelector('[data-sim="bear22"]').click();
+check('sim window switch', state.sim === 'bear22');
+doc.querySelector('[data-cyc="2"]').click();
+check('cycle view switch', state.cycleView === '2');
+doc.querySelector('[data-range="1Y"]').click();
+check('range switch', state.range === '1Y');
+doc.querySelector('[data-log]').click();
+check('log toggle', state.log === false);
+doc.querySelector('.chip-x').click();
+check('chip removal', state.tokens.length === 5, state.tokens.join(','));
+
+// language
+doc.querySelector('#langSwitch [data-lang="th"]').click();
+await new Promise((r) => setTimeout(r, 40));
+const th = doc.body.innerHTML;
+check('thai applied', doc.documentElement.lang === 'th' && /ผลตอบแทน/.test(doc.getElementById('colLeft').textContent));
+check('thai keeps numbers', /\$/.test(doc.getElementById('colLeft').textContent));
+doc.querySelector('#langSwitch [data-lang="en"]').click();
+check('english restored', doc.documentElement.lang === 'en');
+
+// drawer
+doc.getElementById('methodBtn').click();
+check('drawer opens', !doc.getElementById('drawer').hidden && /0\.40/.test(doc.getElementById('drawerBody').innerHTML));
+doc.getElementById('drawerClose').click();
+check('drawer closes', doc.getElementById('drawer').hidden);
+
+// empty again
+while (state.tokens.length) window.APP.remove(state.tokens[0]);
+check('empty state restores', /empty/.test(doc.getElementById('colCenter').innerHTML));
+
+// ---- numeric sanity via model
+const M = window.MODEL, U = window.UNIVERSE;
+let bad = 0;
+U.tokens.forEach((tk) => {
+  const s = M.series(tk);
+  for (let i = 0; i < s.n; i += 37) { if (!isFinite(s.vals[i]) || s.vals[i] <= 0) bad++; }
+  const r = M.riskOf(tk, 'moderate');
+  if (!isFinite(r.combined) || r.combined < 0 || r.combined > 100) { bad++; console.log('risk out of range', tk.sym, r.combined); }
+  [r.unlock, r.conc, r.fund].forEach((v) => { if (v < -0.001 || v > 100.001) { bad++; console.log('component out of range', tk.sym, v); } });
+});
+check('series + risk in range', bad === 0, String(bad));
+
+const btcR = M.riskOf(U.get('BTC'), 'moderate');
+const tiaR = M.riskOf(U.get('TIA'), 'moderate');
+console.log('  info  BTC risk', btcR.combined.toFixed(1), btcR.level, '| TIA risk', tiaR.combined.toFixed(1), tiaR.level);
+check('risk ordering BTC < TIA', btcR.combined < tiaR.combined);
+
+const sim = M.dcaSim([U.get('BTC'), U.get('ETH')], 100000, M.dayNum('2021-11-15'), M.AS_OF);
+check('dca sim finite', !!sim && isFinite(sim.dca.final) && isFinite(sim.lump.final));
+console.log('  info  DCA 2022-bear: lump', Math.round(sim.lump.final), 'dca', Math.round(sim.dca.final), 'inv', Math.round(sim.dca.invested));
+
+const pf = M.portfolio([U.get('BTC'), U.get('ETH')], 100000, '12');
+check('portfolio finite', isFinite(pf.currentValue) && pf.currentValue > 0);
+
+console.log('\n--- console output captured ---');
+logs.slice(0, 8).forEach((l) => console.log('   ' + l));
+if (errors.length) { console.log('\nERRORS:'); errors.slice(0, 10).forEach((e) => console.log('  ' + e)); }
+console.log('\n' + (fail.length ? 'FAILURES (' + fail.length + '):\n - ' + fail.join('\n - ') : 'ALL CHECKS PASSED'));
+process.exit(fail.length ? 1 : 0);
+
+try { fs.unlinkSync(tmp); } catch (e) {}
