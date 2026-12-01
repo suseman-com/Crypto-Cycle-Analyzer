@@ -31,29 +31,45 @@ jobs:
     name: Build & deploy
     runs-on: ubuntu-latest
     timeout-minutes: 12
+    # secrets may live on this environment or at repository level — both resolve here
     environment:
-      name: cloudflare-workers
+      name: CLOUDFLARE
       url: ${{ steps.deploy.outputs.deployment-url }}
+    env:
+      # accept the common naming variants so the workflow works with whichever
+      # secrets were configured; `||` picks the first non-empty value
+      CF_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN || secrets.CF_API_TOKEN || secrets.CLOUDFLARE_TOKEN || secrets.CF_API_KEY }}
+      CF_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID || secrets.CF_ACCOUNT_ID || secrets.CLOUDFLARE_ACCOUNT }}
     steps:
       - name: Checkout
         uses: actions/checkout@v4
 
       - name: Preflight — Cloudflare credentials
         env:
-          CF_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
-          CF_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+          T1: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          T2: ${{ secrets.CF_API_TOKEN }}
+          T3: ${{ secrets.CLOUDFLARE_TOKEN }}
+          T4: ${{ secrets.CF_API_KEY }}
+          A1: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+          A2: ${{ secrets.CF_ACCOUNT_ID }}
         run: |
-          missing=0
-          if [ -z "$CF_API_TOKEN" ]; then
-            echo "::error title=Missing secret::CLOUDFLARE_API_TOKEN is not set. Add a Workers-scoped API token in Settings → Secrets and variables → Actions."
-            missing=1
+          token_name=""
+          if [ -n "$T1" ]; then token_name="CLOUDFLARE_API_TOKEN";
+          elif [ -n "$T2" ]; then token_name="CF_API_TOKEN";
+          elif [ -n "$T3" ]; then token_name="CLOUDFLARE_TOKEN";
+          elif [ -n "$T4" ]; then token_name="CF_API_KEY"; fi
+
+          if [ -z "$token_name" ]; then
+            echo "::error title=Missing API token::No Cloudflare API token visible to this workflow. Add a secret named CLOUDFLARE_API_TOKEN (or CF_API_TOKEN) at repository level or on the 'CLOUDFLARE' environment — token template 'Edit Cloudflare Workers'."
+            exit 1
           fi
-          if [ -z "$CF_ACCOUNT_ID" ]; then
-            echo "::warning title=Missing secret::CLOUDFLARE_ACCOUNT_ID is not set — wrangler will try to infer the account from the token."
+          echo "✔ API token found in secret: $token_name"
+
+          if [ -n "$A1" ] || [ -n "$A2" ]; then
+            echo "✔ account id provided"
+          else
+            echo "::warning title=Missing account id::CLOUDFLARE_ACCOUNT_ID is not set — wrangler will infer the account from the token."
           fi
-          [ "$missing" = "0" ] || exit 1
-          echo "credentials present ✔"
-          echo "account: ${CF_ACCOUNT_ID:-<inferred>}"
 
       - name: Setup Node
         uses: actions/setup-node@v4
@@ -71,8 +87,8 @@ jobs:
         id: deploy
         uses: cloudflare/wrangler-action@v3
         with:
-          apiToken: ${{ secrets.CLOUDFLARE_API_TOKEN }}
-          accountId: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+          apiToken: ${{ env.CF_API_TOKEN }}
+          accountId: ${{ env.CF_ACCOUNT_ID }}
           command: deploy
           quiet: false
 
