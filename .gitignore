@@ -1,5 +1,7 @@
 node_modules/
 shots/
+dist/
+.wrangler/
 .smoke.html
 .probe.html
 .risk.html
