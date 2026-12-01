@@ -28,6 +28,12 @@ must('js/charts.js');
 must('js/i18n.js');
 must('js/tokens.js');
 must('js/live.js');
+must('sw.js');
+must('manifest.webmanifest');
+must('icons/icon-192.png');
+must('icons/icon-512.png');
+must('icons/icon-maskable-512.png');
+must('icons/apple-touch-icon.png');
 
 if (htmlPath) {
   const html = fs.readFileSync(htmlPath, 'utf8');
@@ -67,7 +73,7 @@ if (htmlPath) {
 }
 
 /* fail on leftovers that would be published by mistake */
-['node_modules', 'tests', 'package.json', '.git'].forEach((junk) => {
+['node_modules', 'tests', 'package.json', '.git', 'shots'].forEach((junk) => {
   if (fs.existsSync(path.join(DIST, junk))) problems.push('unexpected artifact: ' + junk);
 });
 

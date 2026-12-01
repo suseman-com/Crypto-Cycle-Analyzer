@@ -1,0 +1,27 @@
+{
+  "name": "Crypto Cycle Intelligence",
+  "short_name": "Crypto Cycle",
+  "description": "Institutional-grade pre-investment risk and crypto cycle analyzer: unlock risk, holder concentration, funding sentiment, DCA vs lump sum.",
+  "id": "/",
+  "start_url": "/",
+  "scope": "/",
+  "display": "standalone",
+  "display_override": ["standalone", "minimal-ui"],
+  "orientation": "any",
+  "background_color": "#0B0F19",
+  "theme_color": "#0B0F19",
+  "lang": "en",
+  "dir": "ltr",
+  "categories": ["finance", "business", "productivity"],
+  "icons": [
+    { "src": "icons/icon-192.png", "sizes": "192x192", "type": "image/png", "purpose": "any" },
+    { "src": "icons/icon-512.png", "sizes": "512x512", "type": "image/png", "purpose": "any" },
+    { "src": "icons/icon-maskable-512.png", "sizes": "512x512", "type": "image/png", "purpose": "maskable" },
+    { "src": "icons/apple-touch-icon.png", "sizes": "180x180", "type": "image/png", "purpose": "any" }
+  ],
+  "shortcuts": [
+    { "name": "Portfolio & cycle", "short_name": "Portfolio", "url": "/?tab=left" },
+    { "name": "On-chain & unlock risk", "short_name": "Risk", "url": "/?tab=center" },
+    { "name": "Strategy impact", "short_name": "Strategy", "url": "/?tab=right" }
+  ]
+}

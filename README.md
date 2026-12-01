@@ -74,6 +74,25 @@ The terminal itself is still laid out for ≥1180 px, so handhelds are offered a
 - A pre-paint script in `<head>` decides before the first frame, so the card renders at true device width and the dashboard never flashes underneath.
 - Desktop windows squeezed below 720 px get the same advice.
 
+### Installable app (PWA)
+The terminal installs like a native app — no store, no wrapper:
+
+- `manifest.webmanifest` runs **standalone** on the terminal background (`#0B0F19`), with 192/512 px icons, a maskable icon for Android's adaptive shapes, an Apple touch icon and three launcher shortcuts straight to **Portfolio / Risk / Strategy** (`/?tab=left|center|right`).
+- An **Install** button appears in the header (and in the Setup sheet on phones) only once the browser fires `beforeinstallprompt` — no dead affordance on browsers that cannot install.
+- `sw.js` keeps the shell warm: navigations are **network-first** (a fresh deploy always wins), hashed `?v=` assets are **cache-first** (instant re-open), icons and the manifest are **stale-while-revalidate**. The service worker only registers on https or localhost, so local previews never cache a stale shell.
+- Bump `CACHE` in `sw.js` to retire an old shell.
+
+### Share links & saved portfolios
+Every setup is in the URL, so a link *is* a saved portfolio:
+
+- `?t=BTC,ETH,SOL&c=250000&h=24&r=aggressive&l=th&tab=center` — tokens (≤8, validated against the universe), investment size, horizon, risk tolerance, language and the open mobile tab. Defaults are omitted, and the URL is rewritten with `history.replaceState` on every change, so a bookmark or a reload lands exactly where you were.
+- **Share** (header, and Setup → Share) hands the link to the system sheet on phones, else copies it to the clipboard, else falls back to a hidden-textarea copy. The toast confirms that the link carries tokens, size, horizon and risk.
+- Unknown symbols or values in a link are dropped instead of breaking the view.
+
+### Pull-to-refresh & haptics
+- Pulling down at the top of a phone screen reveals a ring; past **72 px** the label flips to *Release to refresh*, and releasing re-prices the strip, spinning the gauge needle. *Pull to refresh* / *Refreshing…* / *Prices updated* are translated.
+- Haptics (`navigator.vibrate`, silent where unsupported) fire on tab switches, opening a sheet, adding a token, crossing the refresh threshold and completing a refresh.
+
 ### Column rails (layout control)
 Every decision column has a slim header rail with two controls:
 
@@ -155,11 +174,15 @@ js/charts.js        dependency-free SVG charts (multi-line + bands, diverging ba
                     unlock timeline, DCA curves, sparklines) and hover/tooltip binding
 js/live.js          public-API sync + local snapshot cache (localStorage, 10 min TTL)
 js/app.js           state, rendering, event delegation, column rails, drawer
-tests/smoke.mjs     jsdom smoke test: boot, 91 render/interaction/snapshot/layout/mobile assertions
+tests/smoke.mjs     jsdom smoke test: boot, 106 render/interaction/snapshot/layout/mobile/PWA assertions
 tests/visual.mjs    optional puppeteer screenshot harness (needs a local chromium + a static
                     server; set PORT=8080 to reuse the preview server instead of :8765)
 scripts/build.mjs   assembles the deployable static bundle into dist/
 scripts/check-dist.mjs  validates the bundle before deploy
+manifest.webmanifest  PWA manifest: standalone, terminal theme, shortcuts to each panel
+sw.js               service worker: network-first shell, cache-first hashed assets
+icons/              192 / 512 / maskable / apple-touch / favicon PNGs
+scripts/icons.mjs   dependency-free PNG writer that regenerates the icon set
 wrangler.jsonc      Cloudflare Workers static-assets config
 .github/workflows/deploy.yml  CI: build → validate → deploy
 ```
