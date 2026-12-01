@@ -2,7 +2,7 @@
 
 **Crypto Cycle Intelligence** (repo: `Crypto-Cycle-Analyzer`) — an institutional-grade pre-investment risk and cycle dashboard for people making real allocation decisions, not screenshots of green candles.
 
-**Live:** https://crypto-cycle-analyzer.suseman.workers.dev
+**Live:** https://crypto-cycle.suseman.workers.dev
 
 A single-page, zero-build, dependency-free terminal-style dashboard: pick assets, size a position, and get a weighted risk score, unlock pressure, holder concentration, funding sentiment, cycle-relative performance and a DCA-vs-lump-sum backtest — before the money moves.
 
@@ -155,7 +155,7 @@ npm run deploy      # build + wrangler deploy (local, needs a CF login)
 | `CLOUDFLARE_API_TOKEN` | Cloudflare dashboard → My Profile → API Tokens → template **Edit Cloudflare Workers** |
 | `CLOUDFLARE_ACCOUNT_ID` | Cloudflare dashboard → Workers & Pages → Account ID (right-hand sidebar) |
 
-**Live deployment** — <https://crypto-cycle-analyzer.suseman.workers.dev> (`crypto-cycle-analyzer` worker, `suseman` account).
+**Live deployment** — <https://crypto-cycle.suseman.workers.dev> (`crypto-cycle` worker, `suseman` account).
 
 **CI** — `.github/workflows/deploy.yml`:
 - runs on every push to `main` that touches site files, and on `workflow_dispatch` (any branch, with an optional build-only dry run)
@@ -165,7 +165,7 @@ npm run deploy      # build + wrangler deploy (local, needs a CF login)
 - runs `wrangler whoami` before deploying (emails redacted) and turns a failed deploy into a readable annotation instead of an opaque `npx exited 1`
 - publishes the live URL to the job summary and the `CLOUDFLARE` environment
 
-The Worker name is `crypto-cycle-analyzer` (`wrangler.jsonc`); first deploy creates `<name>.<account-subdomain>.workers.dev`. `_headers` sets `nosniff`, referrer/permissions policy and revalidation-friendly caching.
+The Worker name is `crypto-cycle` (`wrangler.jsonc`); first deploy creates `<name>.<account-subdomain>.workers.dev`. `_headers` sets `nosniff`, referrer/permissions policy and revalidation-friendly caching.
 
 ---
 
