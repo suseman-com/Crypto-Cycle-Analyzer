@@ -56,13 +56,23 @@ Directly under the control bar: the **current price of every asset you selected*
 - **DCA through previous bear markets** — same capital, monthly tranches through the drawdown vs a single entry at the cycle top.
 - **Six-gate pre-investment checklist** → combined risk, concentration, funding, altcoin cycle behaviour, DCA effectiveness, and an overall recommendation (**Favorable / Proceed with Caution / High Risk — Avoid or Reduce Size**) with a suggested position size, max position cap and review date.
 
-### Mobile / desktop-mode notice
-The terminal is laid out for ≥1180 px, so a phone would only see a cropped slice of one column. Handhelds get a full-screen card instead of the dashboard:
+### Mobile UI
+Phones get a purpose-built single-column app, not a shrunken desktop canvas (`html[data-ui="mobile"]`, decided by physical screen size + pointer/hover media queries + UA — `innerWidth` is useless here because the 1180 px desktop layout widens the layout viewport):
 
-- **"This terminal is built for desktop"** with the reason (three independent columns, 1180 px minimum) and the two ways to fix it — iOS Safari `aA → Request Desktop Website`, Android Chrome `⋮ → Desktop site`.
-- One primary action, **Continue to dashboard**; dismissing is remembered for 30 days (`cci.mobile.notice.v1`), and afterwards a small **DESKTOP MODE** pill sits in the corner so the card can be reopened.
-- Detection never trusts `innerWidth` (the 1180 px layout widens the layout viewport on phones): it uses the physical screen size plus `(pointer: coarse)` / `(hover: none)` and the UA. A desktop window squeezed below 720 px gets the same advice.
-- The decision is made by a tiny pre-paint script in `<head>`, so the card renders at true device width and the dashboard never flashes underneath. Dismissing reloads once so the browser can scale the wide layout to the device.
+- **Single-column flow** — one decision panel at a time (Portfolio · Risk · Strategy), full-width cards, no horizontal clipping. Hidden panels are not painted, and every chart re-measures when you switch, so nothing renders at desktop widths.
+- **Friendly reach** — a fixed four-item bottom navigation in the thumb zone (Portfolio / Risk / Strategy / Setup) with 52 px targets, safe-area padding for the home indicator, and a compact sticky header.
+- **Setup bottom sheet** — search, investment size, horizon, risk tolerance and the language switch live in a draggable-feeling sheet with a grab handle, scrim, 46 px inputs (16 px text so iOS does not zoom), preset chips and one full-width "Show results" action.
+- **Native gestures & states** — horizontal swipe between the three panels, `:active` press feedback on every control, momentum scrolling, snap-scrolling price ticker, `overscroll-behavior` containment, tap-highlight suppression, and the methodology drawer re-shaped into a bottom sheet.
+- **Readable re-flow** — portfolio summary becomes one row per figure with the value right-aligned, the risk gauge stacks above its verdict, metric grids go 2×2, tables scroll sideways instead of squeezing, and the insight bar stacks.
+- A **desktop-mode card** appears first (see below) but the mobile app works whether you dismiss it or not.
+
+### Desktop-mode notice
+The terminal itself is still laid out for ≥1180 px, so handhelds are offered a card first:
+
+- **"The full terminal is built for desktop"** with the reason and the two ways to get it — iOS Safari `aA → Request Desktop Website`, Android Chrome `⋮ → Desktop site`.
+- One primary action, **Continue in mobile view**; that choice is remembered for 30 days (`cci.mobile.notice.v1`) and the card can be reopened any time from **Setup → Switch to desktop mode**.
+- A pre-paint script in `<head>` decides before the first frame, so the card renders at true device width and the dashboard never flashes underneath.
+- Desktop windows squeezed below 720 px get the same advice.
 
 ### Column rails (layout control)
 Every decision column has a slim header rail with two controls:
@@ -145,7 +155,7 @@ js/charts.js        dependency-free SVG charts (multi-line + bands, diverging ba
                     unlock timeline, DCA curves, sparklines) and hover/tooltip binding
 js/live.js          public-API sync + local snapshot cache (localStorage, 10 min TTL)
 js/app.js           state, rendering, event delegation, column rails, drawer
-tests/smoke.mjs     jsdom smoke test: boot, 82 render/interaction/snapshot/layout/mobile assertions
+tests/smoke.mjs     jsdom smoke test: boot, 91 render/interaction/snapshot/layout/mobile assertions
 tests/visual.mjs    optional puppeteer screenshot harness (needs a local chromium + a static
                     server; set PORT=8080 to reuse the preview server instead of :8765)
 scripts/build.mjs   assembles the deployable static bundle into dist/
@@ -206,7 +216,7 @@ npm install          # jsdom only, for the smoke test
 npm test             # boots the page in jsdom, asserts render + interaction + numeric ranges
 ```
 
-The smoke test asserts: no runtime errors, the product title, empty state, all three columns, the data-source statement, chart/gauge/table presence, absence of `NaN`/`Infinity`/`undefined` in the DOM, horizon/risk/capital/sim/cycle/range/log/legend/chip interactions, TH↔EN round-trip, drawer open/close, the footer order (data source last, credits present), the build stamp, the market price strip (hidden when empty, exact price, 24h direction, source label), column fold/focus layout, the mobile notice (silent on desktop, opens with device-width layout, per-platform instructions, dismiss restores the app), every asset's series and risk components staying inside their valid ranges, and the snapshot cache: hydrate applies cached prices, a fresh cache skips the network, a failed refresh keeps the cached data on screen, and a corrupted cache degrades safely.
+The smoke test asserts: no runtime errors, the product title, empty state, all three columns, the data-source statement, chart/gauge/table presence, absence of `NaN`/`Infinity`/`undefined` in the DOM, horizon/risk/capital/sim/cycle/range/log/legend/chip interactions, TH↔EN round-trip, drawer open/close, the footer order (data source last, credits present), the build stamp, the market price strip (hidden when empty, exact price, 24h direction, source label), column fold/focus layout, the mobile notice (silent on desktop, opens with device-width layout, per-platform instructions, dismiss restores the app) and the mobile shell (tab switching, one panel at a time, control bar moving into the setup sheet and back), every asset's series and risk components staying inside their valid ranges, and the snapshot cache: hydrate applies cached prices, a fresh cache skips the network, a failed refresh keeps the cached data on screen, and a corrupted cache degrades safely.
 
 ---
 

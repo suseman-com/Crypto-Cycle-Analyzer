@@ -241,6 +241,27 @@ check('layout: Esc returns to the 3-column view',
   !doc.body.classList.contains('is-focusing') && !doc.getElementById('colCenter').classList.contains('is-focus'));
 check('layout: no runtime errors after toggling', errors.length === 0, errors.slice(0, 2).join(' | '));
 
+// ---- mobile UI shell (single-column flow + bottom nav)
+check('mobile ui: default mode is desktop on a desktop viewport', window.APP.mobile.mode() === 'desktop');
+check('mobile ui: bottom nav has four thumb targets', doc.querySelectorAll('#mbNav [data-tab]').length === 4);
+window.APP.mobile.force(true);
+check('mobile ui: forcing mobile flips the shell', window.APP.mobile.mode() === 'mobile' && doc.documentElement.getAttribute('data-ui') === 'mobile');
+check('mobile ui: control bar moves into the setup sheet',
+  !!doc.querySelector('#mbSheetBody #controlsBar') && !!doc.querySelector('.mbsheet #langSwitch'));
+window.APP.mobile.tab('center');
+check('mobile ui: one panel at a time',
+  doc.querySelectorAll('.col.is-active').length === 1 && doc.getElementById('colCenter').classList.contains('is-active'));
+window.APP.mobile.tab('left');
+check('mobile ui: tab back to the first panel', doc.getElementById('colLeft').classList.contains('is-active'));
+window.APP.mobile.sheet();
+check('mobile ui: setup sheet opens', !doc.getElementById('mbSheet').hidden);
+window.APP.mobile.closeSheet();
+check('mobile ui: setup sheet closes', doc.getElementById('mbSheet').hidden);
+window.APP.mobile.force(false);
+check('mobile ui: desktop restored with the control bar back in the deck',
+  window.APP.mobile.mode() === 'desktop' && !doc.querySelector('#mbSheetBody #controlsBar') &&
+  doc.getElementById('controlsBar').parentNode === doc.getElementById('app'));
+
 // ---- mobile / desktop-mode notice
 check('mobile: silent on a desktop viewport', !window.APP.mobile.open());
 window.APP.mobile.show();
