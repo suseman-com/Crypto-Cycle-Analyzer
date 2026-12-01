@@ -68,7 +68,9 @@ All controls are real `<button>`s with `aria-expanded` / `aria-pressed` and tool
 Behavioural warning ("strong performance in a bull market does not equal investment skill"), combined risk overview with sparkline, live behavioural-bias alerts (recency, FOMO, anchoring, loss aversion, concentration bias, survivorship bias, unlock blindness, overconfidence), and the disclaimer.
 
 ### Footer strip (very bottom of the page)
-The **data-source statement** sits at the end of the layout, not above the fold: one line naming every public provider (Solana RPC, Helius, Alchemy, CoinGecko, Birdeye, TokenUnlocks, on-chain vesting contracts, perpetual funding-rate feeds), the "no proprietary or delayed data" claim, and a live badge that reflects the current provenance (`PUBLIC API · MODEL FALLBACK`, `… · SNAPSHOT`, `… · LIVE`). To its right sits the credit block — **designed and maintained by suseman team · developers behind `$T0XHOOD`** — which is repeated in the Methodology drawer alongside the build hash.
+The front page carries no data-provenance block at all any more: the **data-source statement** lives inside the Methodology drawer, at the top of its *Data provenance* section (highlighted note + a live badge that reflects the current source: `LIVE · PUBLIC API`, `SNAPSHOT · PUBLIC API` or `PUBLIC API · MODEL FALLBACK`). The drawer repeats the provider list (Solana RPC, Helius, Alchemy, CoinGecko, Birdeye, TokenUnlocks, on-chain vesting contracts, perpetual funding-rate feeds), the fallback explanation, the snapshot cache table and the build hash.
+
+The only thing left at the bottom of the page is the credit: **designed and maintained by suseman team · developers behind `$T0XHOOD`**.
 
 ---
 

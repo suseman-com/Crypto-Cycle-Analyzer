@@ -162,19 +162,18 @@ button{cursor:pointer;border:none;background:none}
 }
 /* ---------- bottom bar: data source + credits ---------- */
 .footbar{
-  display:grid;grid-template-columns:minmax(0,1fr) auto;
-  gap:9px;align-items:stretch;margin-top:9px;
+  display:flex;justify-content:flex-end;align-items:stretch;
+  margin-top:9px;
 }
-.footbar .datasource{margin-bottom:0}
 .credit{
-  display:flex;flex-direction:column;justify-content:center;gap:2px;
-  padding:7px 13px;border-radius:10px;flex:0 0 auto;
+  display:flex;flex-direction:row;align-items:center;justify-content:center;gap:9px;
+  padding:5px 13px;border-radius:10px;flex:0 0 auto;
   border:1px solid rgba(59,229,139,.18);
   background:linear-gradient(90deg,rgba(59,229,139,.06),rgba(255,255,255,.02));
   backdrop-filter:blur(10px);box-shadow:inset 0 1px 0 rgba(255,255,255,.05);
   white-space:nowrap;
 }
-.credit-k{font-size:7.9px;font-weight:700;letter-spacing:.9px;color:var(--txt-4);text-transform:uppercase}
+.credit-k{font-size:7.9px;font-weight:700;letter-spacing:.9px;color:var(--txt-4);text-transform:uppercase;white-space:nowrap}
 .credit-v{font-size:9.9px;color:#C6D6EA;letter-spacing:.1px}
 .credit-v b{color:#EAF3FF;font-weight:650}
 .credit-sep{color:var(--txt-4);padding:0 2px}
@@ -802,10 +801,30 @@ body.is-focusing .insightbar{opacity:.25;pointer-events:none}
 .drawer-body h3{font-size:10px;letter-spacing:1.1px;text-transform:uppercase;color:#CBD8EA;margin:18px 0 7px;padding-bottom:5px;border-bottom:1px solid var(--line)}
 .drawer-body h3:first-child{margin-top:0}
 .drawer-body p{margin:0 0 8px}
-.drawer-body code,.drawer-body .credit-line code{font-family:var(--mono);color:var(--green);background:rgba(59,229,139,.1);border:1px solid rgba(59,229,139,.24);border-radius:4px;padding:1px 5px}
+.drawer-body code,.drawer-body .prov-note{
+  margin:0 0 10px;padding:10px 12px;border-radius:10px;
+  border:1px solid rgba(90,169,255,.22);
+  background:linear-gradient(90deg,rgba(90,169,255,.11),rgba(90,169,255,.03) 62%,rgba(59,229,139,.05));
+  box-shadow:inset 0 1px 0 rgba(255,255,255,.05);
+}
+.drawer-body .prov-note p{margin:0 0 8px;font-size:10.6px;line-height:1.55;color:#C9D8EA}
+.drawer-body .prov-note p:last-of-type{margin-bottom:0}
+.drawer-body .prov-note strong{color:#EAF3FF;font-weight:650;letter-spacing:.2px}
+.drawer-body .prov-note .ds-badge{display:inline-block;margin-left:0}
+.drawer-body .credit-line code{font-family:var(--mono);color:var(--green);background:rgba(59,229,139,.1);border:1px solid rgba(59,229,139,.24);border-radius:4px;padding:1px 5px}
 .drawer-body .formula{font-family:var(--mono);font-size:10px}
 .drawer-body ul{margin:0 0 8px;padding-left:16px}
 .drawer-body li{margin-bottom:4px}
+.drawer-body .prov-note{
+  margin:0 0 10px;padding:10px 12px;border-radius:10px;
+  border:1px solid rgba(90,169,255,.22);
+  background:linear-gradient(90deg,rgba(90,169,255,.11),rgba(90,169,255,.03) 62%,rgba(59,229,139,.05));
+  box-shadow:inset 0 1px 0 rgba(255,255,255,.05);
+}
+.drawer-body .prov-note p{margin:0 0 8px;font-size:10.6px;line-height:1.55;color:#C9D8EA}
+.drawer-body .prov-note p:last-of-type{margin-bottom:0}
+.drawer-body .prov-note strong{color:#EAF3FF;font-weight:650;letter-spacing:.2px}
+.drawer-body .prov-note .ds-badge{display:inline-block;margin-left:0}
 .drawer-body .credit-line code{font-family:var(--mono);color:var(--green);background:rgba(59,229,139,.1);border:1px solid rgba(59,229,139,.24);border-radius:4px;padding:1px 5px}
 .drawer-body .formula{margin:0 0 10px;font-size:9.8px;line-height:1.85}
 .drawer-table{width:100%;border-collapse:collapse;font-family:var(--mono);font-size:9.6px;margin-bottom:10px}
@@ -823,10 +842,6 @@ body.is-focusing .insightbar{opacity:.25;pointer-events:none}
   .controls{grid-template-columns:minmax(300px,1.3fr) minmax(160px,.6fr) minmax(240px,.95fr) minmax(270px,1fr)}
   .grid{grid-template-columns:var(--c1,1fr) var(--c2,1.03fr) var(--c3,.93fr)}
   .metric-grid{grid-template-columns:repeat(2,1fr)}
-}
-@media (max-width:1320px){
-  .footbar{grid-template-columns:minmax(0,1fr)}
-  .credit{flex-direction:row;align-items:center;gap:8px;justify-content:flex-start}
 }
 @media (max-height:820px){
   .footbar{margin-top:7px}
