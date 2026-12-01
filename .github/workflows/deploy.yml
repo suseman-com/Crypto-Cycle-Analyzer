@@ -124,5 +124,5 @@ jobs:
             echo "| **URL** | ${{ steps.deploy.outputs.url }} |"
             echo "| **Branch** | \`${GITHUB_REF_NAME}\` |"
             echo "| **Commit** | \`${GITHUB_SHA::7}\` |"
-            echo "| **Worker** | \`crypto-cycle-analyzer\` |"
+            echo "| **Worker** | \`crypto-cycle\` |"
           } >> "$GITHUB_STEP_SUMMARY"
