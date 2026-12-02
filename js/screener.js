@@ -443,14 +443,24 @@
       '</div>' +
       '<div class="scr-det-grid">' +
         panel(t('scr.det.perf'), perfPanel(r)) +
-        panel(t('scr.det.unlock'), unlockPanel(r)) +
+        panel(t('scr.det.unlock'), unlockPanel(r), unlockBadge()) +
         panel(t('scr.det.price'), pricePanel(r)) +
         panel(t('scr.det.fund'), fundPanel(r)) +
       '</div>' +
       '</div>';
   }
-  function panel(title, body) {
-    return '<section class="scr-panel"><h4>' + esc(title) + '</h4>' + body + '</section>';
+  function panel(title, body, extra) {
+    return '<section class="scr-panel"><h4>' + esc(title) + (extra || '') + '</h4>' + body + '</section>';
+  }
+
+  function unlockBadge() {
+    var inf = window.UNLOCKS ? window.UNLOCKS.info() : { mode: 'model' };
+    var live = inf.mode === 'live';
+    var tip = live
+      ? t('unlock.src.liveTip', { d: (inf.generatedAt || '').slice(0, 10) || '—' })
+      : t('unlock.src.modelTip');
+    return '<span class="src-state mini ' + (live ? 'is-live' : 'is-model') + '" title="' + esc(tip) + '">' +
+      '<i class="src-dot"></i>' + esc(t(live ? 'unlock.src.live' : 'unlock.src.model')) + '</span>';
   }
 
   function retCell(x) {

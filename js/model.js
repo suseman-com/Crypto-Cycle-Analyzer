@@ -347,6 +347,17 @@
   var unlockCache = {};
 
   function buildUnlocks(tok) {
+    /* a provider response always wins over the modelled schedule */
+    if (window.UNLOCKS && window.UNLOCKS.has(tok.sym)) {
+      var live = window.UNLOCKS.events(tok.sym) || [];
+      return live.map(function (e) {
+        var usd = e.tokens ? e.tokens * tok.price : (e.pct / 100) * tok.circ * tok.price;
+        return {
+          day: e.day, date: isoDate(e.day), pct: e.pct,
+          type: e.type, usd: usd, live: true
+        };
+      }).sort(function (a, b) { return a.day - b.day; });
+    }
     if (tok.unlock === 'none') return [];
     var rand = rng(hash(tok.sym + '|unlock|v3'));
     var list = [];
@@ -670,6 +681,7 @@
     money: money, pct: pct, pctRaw: pctRaw, compact: compact,
     fmtDate: fmtDate, fmtDateFull: fmtDateFull, fmtDayMonth: fmtDayMonth,
     heatColor: heatColor, clamp: clamp,
-    reset: function () { seriesCache = {}; }
+    reset: function () { seriesCache = {}; },
+    resetUnlocks: function () { unlockCache = {}; }
   };
 })();

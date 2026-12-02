@@ -28,6 +28,8 @@ must('js/charts.js');
 must('js/i18n.js');
 must('js/tokens.js');
 must('js/live.js');
+must('js/unlocks.js');
+must('js/screener.js');
 must('sw.js');
 must('manifest.webmanifest');
 must('icons/icon-192.png');
@@ -76,6 +78,31 @@ if (htmlPath) {
 ['node_modules', 'tests', 'package.json', '.git', 'shots'].forEach((junk) => {
   if (fs.existsSync(path.join(DIST, junk))) problems.push('unexpected artifact: ' + junk);
 });
+
+/* the unlock snapshot must exist and be readable, whatever its mode */
+const unlockPath = must('data/unlocks.json');
+if (unlockPath) {
+  try {
+    const snap = JSON.parse(fs.readFileSync(unlockPath, 'utf8'));
+    if (!snap || typeof snap !== 'object') problems.push('data/unlocks.json is not an object');
+    else {
+      if (!['live', 'model'].includes(snap.mode)) problems.push('data/unlocks.json has no valid mode');
+      if (snap.mode === 'live' && (!snap.tokens || !Object.keys(snap.tokens).length)) {
+        problems.push('data/unlocks.json says live but carries no events');
+      }
+      Object.entries(snap.tokens || {}).forEach(([sym, entry]) => {
+        if (!entry.events || !entry.events.length) problems.push('unlock events missing for ' + sym);
+        entry.events.forEach((e) => {
+          if (typeof e.d !== 'number' || !isFinite(e.pct) || e.pct <= 0) {
+            problems.push('malformed unlock event for ' + sym + ': ' + JSON.stringify(e));
+          }
+        });
+      });
+    }
+  } catch (e) {
+    problems.push('data/unlocks.json is not valid JSON: ' + e.message);
+  }
+}
 
 if (problems.length) {
   console.error('✖ dist check failed');
