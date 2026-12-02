@@ -387,6 +387,7 @@
     'unlock.type.ecosystem': ['Ecosystem', 'ระบบนิเวศ'],
     'unlock.type.foundation': ['Foundation', 'มูลนิธิ'],
     'unlock.type.airdrop': ['Airdrop', 'Airdrop'],
+    'unlock.type.escrow': ['Escrow release', 'ปลดล็อกจาก escrow'],
 
     'center.impact.title': ['Cumulative Unlock Impact & Liquidity', 'ผลกระทบสะสมและสภาพคล่อง'],
     'center.impact.sub': ['supply overhang vs. daily traded value', 'แรงกดอุปทานเทียบมูลค่าซื้อขายต่อวัน'],

@@ -107,6 +107,7 @@ function num(v) {
    Investors", "Community Rewards"), so fall back to keyword rules after
    the exact table. Order matters: the first rule that matches wins. */
 const TYPE_RULES = [
+  ['escrow', /escrow|lock-?up release|monthly release/],
   ['airdrop', /airdrop|retroactive|genesis drop/],
   ['team', /team|founder|advis|insider|contributor|employee|core\b/],
   ['investor', /investor|private|public sale|pre-?sale|seed|strategic|venture|series|angel|round/],

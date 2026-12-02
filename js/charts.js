@@ -345,7 +345,8 @@
       if (dd > horizon || dd < 0) return;
       var x = X(dd), r = 2.6 + Math.min(4.2, e.pct / 1.6);
       var col = e.type === 'team' ? '#B98CFF' : e.type === 'investor' ? '#FF5C6C' :
-                e.type === 'ecosystem' ? '#3BE58B' : e.type === 'airdrop' ? '#5AA9FF' : '#FFB020';
+                e.type === 'ecosystem' ? '#3BE58B' : e.type === 'airdrop' ? '#5AA9FF' :
+                e.type === 'escrow' ? '#41D6E0' : '#FFB020';
       out.push(el('circle', { cx: x.toFixed(1), cy: pt, r: r.toFixed(1), fill: col, opacity: .85, stroke: '#0B0F19', 'stroke-width': 1 }));
     });
 

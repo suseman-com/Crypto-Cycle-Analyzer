@@ -203,20 +203,27 @@ Being honest about the trade-off:
 - Events arrive **daily**, so linear emissions are rolled up per calendar month (max 24 months within an ~18-month horizon) before they reach the snapshot; cliffs keep their exact day.
 - Attribution: the badge reads `LIVE · CoinMarketCap` and the tooltip names the source. If you ship commercially, read their terms first — the paid Basic API does *not* include unlocks, which is why the free web feed is the only keyless option.
 
-What the overlay currently covers (13 of 30 assets, `source` recorded per asset):
+What the overlay currently covers (19 assets, `source` recorded per asset):
 
 | Assets | Entry | Why |
 | --- | --- | --- |
 | ARB | 4 monthly tranches, 92.65M ARB each, 16 Dec 2026 → 16 Mar 2027 | Arbitrum Foundation distribution: team 26.94 % + investors 17.53 % (4.447B ARB) released monthly on the 16th, final tranche Mar 2027 |
-| BTC, ETH, BNB, ADA, DOGE, LINK, DOT, ATOM, FET, PEPE, WIF, BONK | `none: true` | no vesting/cliff schedule exists — fair launch, ICO without lockups, or pure issuance. The modelled schedule (and its fake unlock risk) is suppressed |
+| XRP | 12 monthly escrow releases, 1B XRP on the 1st | Ripple's on-ledger escrow: 1B XRP matures monthly at 00:00 UTC, ~700M is re-escrowed within days (net ≈300M/month). The file records the scheduled release, not the net |
+| OP | 5 monthly releases, 5,241,667 OP, Dec 2026 → Apr 2027 | Contractual vesting ended 31 May 2026; the Foundation's Year-5 outlook has 47.6M OP (early contributors) + 15.3M OP (investors) entering circulation across May 2026–Apr 2027. The monthly split is an even interpolation of that published annual figure — stated in `source` — and the governance-dated 200M Ecosystem / 10M Governance tranches are excluded |
+| BTC, ETH, BNB, ADA, LINK, ATOM, FET, PEPE, WIF, BONK | `none: true` | no vesting/cliff schedule exists — fair launch, ICO without lockups, or pure issuance |
+| NEAR | `none: true` | every genesis allocation hit 100 % on 12 Oct 2025; growth since is validator issuance (2.5 %/yr target) |
+| INJ | `none: true` | genesis unlock completed Jan 2024, "fully circulating with no future unlocks"; supply now shrinks via the monthly Community BuyBack burn |
+| JUP | `none: true` | DAO "Net-Zero" vote (Feb 2026): Jupuary postponed, team emissions paused indefinitely, Mercurial vesting finished 25 Feb 2026 |
+| POL | `none: true` | no cliffed vesting; the only scheduled growth is continuous 2 %/yr on-chain emission (PIP-17 / PIP-26), which is inflation, not an unlock event |
 
 What a build actually ships today (no secrets configured, daily refresh):
 
 | State | Assets |
 | --- | --- |
 | `LIVE · CoinMarketCap` | ARB, SOL, AVAX, APT, SUI, SEI, RENDER, TIA, ENA, PYTH, JTO, WLD — real dates, sizes and vesting types |
-| `CURATED` — sourced "no vesting" | BTC, ETH, BNB, ADA, LINK, ATOM, FET, PEPE, WIF, BONK, plus **DOGE and DOT**, whose provider rows are block subsidy / staking inflation and are therefore suppressed (`keptCurated` in the snapshot) |
-| No source anywhere yet | XRP, NEAR, OP, INJ, JUP, POL → they keep the modelled schedule and its `MODELLED` badge |
+| `CURATED` — real dates | XRP (12 monthly escrow releases), ARB, OP (Foundation Year-5 vesting tail) |
+| `CURATED` — sourced "no vesting" | BTC, ETH, BNB, ADA, LINK, ATOM, FET, PEPE, WIF, BONK, NEAR, INJ, JUP, POL, plus **DOGE and DOT**, whose provider rows are block subsidy / staking inflation and are therefore suppressed (`keptCurated` in the snapshot) |
+| No source anywhere yet | none of the 30 — every asset now has a provider feed or a documented absence |
 
 Everything else stays **MODELLED** on its own badge — a per-event amount has to be published by the project, not inferred, before it goes in this file.
 

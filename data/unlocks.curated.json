@@ -1,20 +1,24 @@
 {
   "_readme": [
     "Hand-maintained unlock schedule overlay — no subscription required.",
-    "The build merges this file into data/unlocks.json; provider data (Tokenomist /",
-    "CryptoRank / DefiLlama) overrides it per asset when a key is configured.",
+    "The build merges this file into data/unlocks.json. A provider feed (CoinMarketCap",
+    "(keyless), Tokenomist, CryptoRank, DefiLlama) overrides it per asset — except that",
+    "`none: true` here wins, because a sourced absence beats a vendor that models",
+    "block subsidy or staking inflation as an 'unlock'.",
     "Assets listed here are labelled CURATED in the UI, never LIVE.",
     "",
     "Each event: date (YYYY-MM-DD), tokens (raw units) OR pct (% of total supply),",
-    "type = team | investor | ecosystem | foundation | airdrop. Events older than",
-    "30 days and anything beyond the first 60 remaining ones are dropped.",
+    "type = team | investor | ecosystem | foundation | airdrop | escrow. Events older",
+    "than 30 days and anything beyond the first 60 remaining ones are dropped.",
     "",
     "`none: true` is a sourced statement that the asset has no vesting / unlock",
-    "schedule at all (fair launch, ICO with no lockups, or pure issuance) — the",
-    "modelled schedule is then suppressed for it.",
+    "schedule at all (fair launch, fully vested, paused emissions, or pure issuance) —",
+    "the modelled schedule is then suppressed for it.",
     "",
     "Keep `source` honest and specific: it is shown in the badge tooltip, and every",
-    "asset without an entry keeps the modelled schedule and says so on its own badge."
+    "asset without an entry keeps the modelled schedule and says so on its own badge.",
+    "Where a protocol publishes an annual total but not a monthly cadence, the split",
+    "is stated inside `source` as an even interpolation — never silently."
   ],
   "schema": 1,
   "source": "curated overlay",
@@ -22,10 +26,26 @@
     "ARB": {
       "source": "docs.arbitrum.foundation/airdrop-eligibility-distribution — team 26.94% + investors 17.53% (4.447B ARB) released monthly on the 16th, 92.65M/instalment, final tranche 16 Mar 2027",
       "events": [
-        { "date": "2026-12-16", "tokens": 92645833, "type": "team" },
-        { "date": "2027-01-16", "tokens": 92645833, "type": "team" },
-        { "date": "2027-02-16", "tokens": 92645833, "type": "team" },
-        { "date": "2027-03-16", "tokens": 92645833, "type": "team" }
+        {
+          "date": "2026-12-16",
+          "tokens": 92645833,
+          "type": "team"
+        },
+        {
+          "date": "2027-01-16",
+          "tokens": 92645833,
+          "type": "team"
+        },
+        {
+          "date": "2027-02-16",
+          "tokens": 92645833,
+          "type": "team"
+        },
+        {
+          "date": "2027-03-16",
+          "tokens": 92645833,
+          "type": "team"
+        }
       ]
     },
     "BTC": {
@@ -75,6 +95,117 @@
     "BONK": {
       "none": true,
       "source": "Bonk — 50% of supply airdropped to the Solana community at launch; no vesting schedule (bonkcoin.com)"
+    },
+    "XRP": {
+      "source": "ripple.com (XRP escrow) — 55B XRP was escrowed in Dec 2017; contracts release 1B XRP on the 1st of every month at 00:00 UTC and Ripple re-escrows whatever it does not use, so ~700M is typically locked back within days (net ≈300M/month). Ledger contracts run to Jul 2029",
+      "events": [
+        {
+          "date": "2027-01-01",
+          "tokens": 1000000000,
+          "type": "escrow"
+        },
+        {
+          "date": "2027-02-01",
+          "tokens": 1000000000,
+          "type": "escrow"
+        },
+        {
+          "date": "2027-03-01",
+          "tokens": 1000000000,
+          "type": "escrow"
+        },
+        {
+          "date": "2027-04-01",
+          "tokens": 1000000000,
+          "type": "escrow"
+        },
+        {
+          "date": "2027-05-01",
+          "tokens": 1000000000,
+          "type": "escrow"
+        },
+        {
+          "date": "2027-06-01",
+          "tokens": 1000000000,
+          "type": "escrow"
+        },
+        {
+          "date": "2027-07-01",
+          "tokens": 1000000000,
+          "type": "escrow"
+        },
+        {
+          "date": "2027-08-01",
+          "tokens": 1000000000,
+          "type": "escrow"
+        },
+        {
+          "date": "2027-09-01",
+          "tokens": 1000000000,
+          "type": "escrow"
+        },
+        {
+          "date": "2027-10-01",
+          "tokens": 1000000000,
+          "type": "escrow"
+        },
+        {
+          "date": "2027-11-01",
+          "tokens": 1000000000,
+          "type": "escrow"
+        },
+        {
+          "date": "2027-12-01",
+          "tokens": 1000000000,
+          "type": "escrow"
+        }
+      ]
+    },
+    "OP": {
+      "source": "Optimism Foundation Year-5 outlook (Aug 2026): early core contributors +47.6M OP and investors +15.3M OP entering circulation across May 2026–Apr 2027; contractual vesting itself ended 31 May 2026. Monthly split here is an even interpolation (5,241,667 OP/month) of the published annual figure; the 200M OP Ecosystem Fund and 10M Governance releases are governance-dated, not scheduled, so they are excluded",
+      "events": [
+        {
+          "date": "2026-12-01",
+          "tokens": 5241667,
+          "type": "team"
+        },
+        {
+          "date": "2027-01-01",
+          "tokens": 5241667,
+          "type": "team"
+        },
+        {
+          "date": "2027-02-01",
+          "tokens": 5241667,
+          "type": "team"
+        },
+        {
+          "date": "2027-03-01",
+          "tokens": 5241667,
+          "type": "team"
+        },
+        {
+          "date": "2027-04-01",
+          "tokens": 5241667,
+          "type": "team"
+        }
+      ]
+    },
+    "NEAR": {
+      "none": true,
+      "source": "near.org/blog/near-token-supply-and-distribution — every genesis allocation (backers, core contributors, community sale, grants, endowment) hit 100% on 12 Oct 2025; supply growth since then is validator issuance only (2.5%/yr target in 2026), not a vesting unlock"
+    },
+    "INJ": {
+      "none": true,
+      "source": "injective.com/INJ_Tokenomics_Paper.pdf + injective.com/inj — genesis unlock completed Jan 2024 ('fully circulating with no future unlocks'); supply now shrinks via the monthly Community BuyBack burn"
+    },
+    "JUP": {
+      "none": true,
+      "source": "docs.jup.ag (JUP tokenomics) + DAO 'Net-Zero' vote, Feb 2026 — Jupuary 2026/27 postponed back to the Community Cold Multisig, team reserve emissions paused indefinitely, Mercurial stakeholder vesting accelerated and finished 25 Feb 2026; no scheduled unlocks remain"
+    },
+    "POL": {
+      "none": true,
+      "source": "docs.polygon.technology (POL) + PIP-17/PIP-26 — 1:1 migration from MATIC with no cliffed vesting; the only scheduled supply growth is continuous on-chain emission of 2%/yr (1% validators, 1% community treasury) from Jul 2025, fixed for 10 years, which is inflation rather than an unlock event"
     }
   }
 }
