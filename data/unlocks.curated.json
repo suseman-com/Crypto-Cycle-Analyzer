@@ -1,0 +1,16 @@
+{
+  "_readme": [
+    "Hand-maintained unlock schedule overlay — no subscription required.",
+    "The build merges this file into data/unlocks.json; provider data (Tokenomist /",
+    "CryptoRank / DefiLlama) overrides it per asset when a key is configured.",
+    "Assets listed here are labelled CURATED in the UI, never LIVE.",
+    "",
+    "Each event: date (YYYY-MM-DD), tokens (raw units) OR pct (% of total supply),",
+    "type = team | investor | ecosystem | foundation | airdrop. Past events older",
+    "than 30 days and anything beyond the first 60 remaining events are dropped.",
+    "Cite where the schedule came from in `source` — it is shown in the tooltip."
+  ],
+  "schema": 1,
+  "source": "curated",
+  "tokens": {}
+}

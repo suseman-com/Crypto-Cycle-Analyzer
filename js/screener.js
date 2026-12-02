@@ -454,13 +454,10 @@
   }
 
   function unlockBadge() {
-    var inf = window.UNLOCKS ? window.UNLOCKS.info() : { mode: 'model' };
-    var live = inf.mode === 'live';
-    var tip = live
-      ? t('unlock.src.liveTip', { d: (inf.generatedAt || '').slice(0, 10) || '—' })
-      : t('unlock.src.modelTip');
-    return '<span class="src-state mini ' + (live ? 'is-live' : 'is-model') + '" title="' + esc(tip) + '">' +
-      '<i class="src-dot"></i>' + esc(t(live ? 'unlock.src.live' : 'unlock.src.model')) + '</span>';
+    var lb = window.UNLOCKS && window.UNLOCKS.label ? window.UNLOCKS.label()
+      : { cls: 'is-model', text: t('unlock.src.model'), tip: t('unlock.src.modelTip') };
+    return '<span class="src-state mini ' + lb.cls + '" title="' + esc(lb.tip) + '">' +
+      '<i class="src-dot"></i>' + esc(lb.text) + '</span>';
   }
 
   function retCell(x) {

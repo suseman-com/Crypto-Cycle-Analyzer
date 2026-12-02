@@ -1,11 +1,14 @@
 #!/usr/bin/env node
 /* ============================================================
-   tests/unlocks.mjs — unlock-snapshot normaliser
+   tests/unlocks.mjs — unlock snapshot builders
    ------------------------------------------------------------
-   Runs without a network or an API key: the provider payload is
-   supplied as fixtures, the way the build consumes it.
+   No network, no API keys: every provider payload arrives as a
+   fixture, the way the build consumes it.
    ============================================================ */
-import { normalizeEmission, generate } from '../scripts/unlocks.mjs';
+import {
+  normalizeEmission, normalizeTokenomist, normalizeCryptoRank, normalizeCurated,
+  loadCurated, pickProvider, generate, PROVIDERS
+} from '../scripts/unlocks.mjs';
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
@@ -17,65 +20,138 @@ const ok = (name, cond, extra) => {
 };
 
 const meta = { total: 10e9, circ: 4.3e9, asOfDay: 20803 };
+const DAY = 86400000;
+const dayOf = (iso) => Math.floor(Date.parse(iso) / DAY);
 
-/* --- documented DefiLlama shape ------------------------------------ */
+/* ------------------------------------------------------------ providers */
+ok('registry exposes the three providers', ['tokenomist', 'cryptorank', 'llama'].every((k) => PROVIDERS[k]));
+ok('tokenomist is preferred when every key is present',
+  pickProvider({ TOKENOMIST_API_KEY: 'a', CRYPTORANK_API_KEY: 'b', LLAMA_API_KEY: 'c' }) === 'tokenomist');
+ok('cryptorank wins when it is the only provider key', pickProvider({ CRYPTORANK_API_KEY: 'b' }) === 'cryptorank');
+ok('no key → no provider', pickProvider({}) === null);
+ok('UNLOCK_PROVIDER overrides auto-detection',
+  pickProvider({ UNLOCK_PROVIDER: 'llama', TOKENOMIST_API_KEY: 'a' }) === 'llama');
+ok('UNLOCK_PROVIDER=none disables the feed', pickProvider({ UNLOCK_PROVIDER: 'none', LLAMA_API_KEY: 'a' }) === null);
+
+/* ------------------------------------------------------------ defillama */
 const documented = {
   name: 'Arbitrum',
   events: [
-    {
-      timestamp: 1797465600, noOfTokens: 92600000, noOfTokensPct: 0.926, category: 'insiders',
-      cliffAllocations: [{ unlockType: 'cliff', category: 'insiders', amount: 92600000, pct: 0.926 }],
-      linearAllocations: []
-    },
+    { timestamp: 1797465600, noOfTokens: 92600000, noOfTokensPct: 0.926, category: 'insiders',
+      cliffAllocations: [{ unlockType: 'cliff', category: 'insiders', amount: 92600000, pct: 0.926 }] },
     { timestamp: 1800057600, noOfTokens: 42000000, category: 'privateSale' }
   ]
 };
 const a = normalizeEmission(documented, meta);
-ok('reads the documented emissions payload', a.length === 2);
-ok('maps insider allocations to the team bucket', a[0].type === 'team');
-ok('keeps a provider-supplied supply percent', a[0].pct === 0.926);
-ok('derives a missing percent from tokens ÷ total supply', Math.abs(a[1].pct - 0.42) < 1e-9, String(a[1].pct));
-ok('maps private sale to the investor bucket', a[1].type === 'investor');
-ok('sorts events by date', a[0].d <= a[1].d);
+ok('llama: documented emissions payload', a.length === 2);
+ok('llama: insider allocation → team', a[0].type === 'team');
+ok('llama: provider percent preserved', a[0].pct === 0.926);
+ok('llama: percent derived from tokens ÷ supply', Math.abs(a[1].pct - 0.42) < 1e-9, String(a[1].pct));
+ok('llama: private sale → investor', a[1].type === 'investor');
 
-/* --- alias shape ---------------------------------------------------- */
-const alias = { unlocks: [{ date: '2027-01-31T00:00:00.000Z', tokens: 24000000, pct: 0.55, category: 'team' }] };
-const b = normalizeEmission(alias, meta);
-ok('reads the alias payload (unlocks + date + tokens)', b.length === 1 && b[0].type === 'team');
-ok('converts an ISO date to a day number', b[0].d === Math.floor(Date.parse('2027-01-31T00:00:00Z') / 86400000));
+/* ------------------------------------------------------------ tokenomist */
+const tokenomist = {
+  status: true,
+  data: [
+    {
+      unlockDate: '2026-12-17T13:00:00Z',
+      cliffUnlocks: {
+        cliffAmount: 92600000,
+        allocationBreakdown: [
+          { allocationName: 'Team & Advisors', standardAllocationName: 'Founder/Team', cliffAmount: 60000000 },
+          { allocationName: 'Investors', standardAllocationName: 'Private Investors', cliffAmount: 32600000 }
+        ]
+      }
+    },
+    { unlockDate: '2027-01-16T13:00:00Z', cliffUnlocks: { cliffAmount: 42000000 } }
+  ]
+};
+const t = normalizeTokenomist(tokenomist, meta);
+ok('tokenomist: reads v5 unlock events', t.length === 2);
+ok('tokenomist: date parsed to a day number', t[0].d === dayOf('2026-12-17T13:00:00Z'));
+ok('tokenomist: cliff amount kept', t[0].tokens === 92600000);
+ok('tokenomist: percent derived from total supply', Math.abs(t[0].pct - 0.926) < 1e-9, String(t[0].pct));
+ok('tokenomist: largest allocation names the event', t[0].type === 'team');
+ok('tokenomist: unknown allocation defaults to ecosystem', t[1].type === 'ecosystem');
 
-/* --- nested shape + percent alias ----------------------------------- */
-const nested = { data: { events: [{ ts: 1797552000, tokens: 61000000, percent: 0.61 }] } };
-const c = normalizeEmission(nested, meta);
-ok('reads the nested payload (data.events + ts + percent)', c.length === 1 && c[0].pct === 0.61);
-ok('defaults an unknown category to ecosystem', c[0].type === 'ecosystem');
+/* ------------------------------------------------------------ cryptorank */
+const cryptorank = {
+  data: [
+    { time: 1797465600000, allocationName: 'Private Sale Investors', unlockTokens: '12500000', percentOfSupply: 0.125 },
+    { time: 1800057600000, allocationName: 'Team', unlockTokens: '8300000', percentOfSupply: 0.083 }
+  ]
+};
+const c = normalizeCryptoRank(cryptorank, meta);
+ok('cryptorank: reads vesting events', c.length === 2);
+ok('cryptorank: millisecond timestamps parsed', c[0].d === Math.floor(1797465600000 / DAY));
+ok('cryptorank: percentOfSupply used as-is', c[0].pct === 0.125);
+ok('cryptorank: string token amounts parsed', c[0].tokens === 12500000);
+ok('cryptorank: "Private Sale Investors" → investor', c[0].type === 'investor');
+ok('cryptorank: "Team" → team', c[1].type === 'team');
 
-/* --- junk is dropped, never guessed --------------------------------- */
-ok('drops events with neither tokens nor percent',
-  normalizeEmission({ events: [{ timestamp: 1797465600, category: 'team' }] }, meta).length === 0);
-ok('drops events without a date',
-  normalizeEmission({ events: [{ noOfTokens: 1000, pct: 1 }] }, meta).length === 0);
-ok('ignores past events outside the 30-day lookback',
+/* ------------------------------------------------------------ curated */
+const curated = normalizeCurated({ source: 'project docs', events: [
+  { date: '2027-02-01', pct: 1.2, type: 'airdrop' },
+  { date: '2027-03-01', tokens: 50000000, allocation: 'Ecosystem' }
+] }, meta);
+ok('curated: date + percent entry', curated[0].pct === 1.2 && curated[0].type === 'airdrop');
+ok('curated: tokens entry derives the percent', Math.abs(curated[1].pct - 0.5) < 1e-9, String(curated[1].pct));
+
+/* junk must be dropped, never guessed */
+ok('drops events with no date', normalizeTokenomist({ data: [{ cliffUnlocks: { cliffAmount: 1000 } }] }, meta).length === 0);
+ok('drops events with no amount or percent', normalizeCryptoRank({ data: [{ time: 1797465600000 }] }, meta).length === 0);
+ok('drops stale events outside the 30-day lookback',
   normalizeEmission({ events: [{ timestamp: 1600000000, noOfTokens: 1000, pct: 1 }] }, meta).length === 0);
 
-/* --- generate(): no key, fixtures, and partial coverage -------------- */
+/* ------------------------------------------------------------ generate() */
 const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'unlocks-'));
-fs.writeFileSync(path.join(dir, 'arbitrum.json'), JSON.stringify(documented));
+const fx = path.join(dir, 'fixtures');
+fs.mkdirSync(fx);
+fs.writeFileSync(path.join(fx, 'token-list.json'), JSON.stringify({
+  status: true, data: [{ id: 'arbitrum', symbol: 'ARB' }]
+}));
+fs.writeFileSync(path.join(fx, 'tokenomist__arbitrum.json'), JSON.stringify(tokenomist));
+fs.writeFileSync(path.join(fx, 'currencies-map.json'), JSON.stringify({
+  data: [{ id: 3148, symbol: 'ARB', slug: 'arbitrum' }]
+}));
+fs.writeFileSync(path.join(fx, 'cryptorank__3148.json'), JSON.stringify(cryptorank));
+
+const curatedFile = path.join(dir, 'curated.json');
+fs.writeFileSync(curatedFile, JSON.stringify({
+  schema: 1, source: 'whitepaper', tokens: {
+    ARB: { source: 'docs.arbitrum.foundation', events: [{ date: '2027-04-01', pct: 0.4, type: 'team' }] },
+    FET: { source: 'docs.fetch.ai', events: [{ date: '2027-05-01', pct: 0.9, type: 'ecosystem' }] }
+  }
+}));
+
 const universe = [
   { sym: 'ARB', total: 10e9, circ: 4.3e9, asOfDay: meta.asOfDay },
+  { sym: 'FET', total: 1.15e9, circ: 0.85e9, asOfDay: meta.asOfDay },
   { sym: 'BTC', total: 19.86e6, circ: 19.86e6, asOfDay: meta.asOfDay }
 ];
 
-const noKey = await generate({ out: path.join(dir, 'none.json'), universe, env: {} });
-ok('no key → mode stays model', noKey.mode === 'model' && noKey.reason === 'no-api-key');
-ok('no key → nothing is invented', Object.keys(noKey.tokens).length === 0);
+const curatedOnly = await generate({ out: path.join(dir, 'curated-only.json'), universe, env: {}, curated: curatedFile });
+ok('curated only → mode curated', curatedOnly.mode === 'curated', curatedOnly.mode);
+ok('curated only → assets listed as curated', curatedOnly.curated.join(',') === 'ARB,FET');
+ok('curated only → nothing claims provider data', curatedOnly.resolved.length === 0);
+ok('curated only → no provider named', curatedOnly.provider === null);
 
-const withKey = await generate({
-  out: path.join(dir, 'live.json'), universe,
-  env: { LLAMA_API_KEY: 'test', LLAMA_FIXTURES: dir }
-});
-ok('provider payloads → mode live', withKey.mode === 'live' && withKey.resolved.includes('ARB'));
-ok('assets without a feed stay out of the live set', !withKey.resolved.includes('BTC'));
+const none = await generate({ out: path.join(dir, 'none.json'), universe, env: { UNLOCK_PROVIDER: 'none' }, curated: path.join(dir, 'missing.json') });
+ok('no provider and no overlay → mode model', none.mode === 'model' && none.reason === 'no-api-key');
+ok('no provider → nothing is invented', Object.keys(none.tokens).length === 0);
+
+const tm = await generate({ out: path.join(dir, 'tm.json'), universe, env: { UNLOCK_PROVIDER: 'tokenomist', UNLOCK_FIXTURES: fx }, curated: curatedFile });
+ok('tokenomist fixtures → mode live', tm.mode === 'live' && tm.provider === 'Tokenomist');
+ok('tokenomist wins over the curated entry for the same asset', tm.tokens.ARB.src === 'provider');
+ok('tokenomist leaves untouched curated assets in place', tm.tokens.FET.src === 'curated' && tm.curated.includes('FET'));
+
+const cr = await generate({ out: path.join(dir, 'cr.json'), universe, env: { UNLOCK_PROVIDER: 'cryptorank', UNLOCK_FIXTURES: fx }, curated: curatedFile });
+ok('cryptorank fixtures → mode live', cr.mode === 'live' && cr.provider === 'CryptoRank');
+ok('cryptorank resolves the numeric coin id', cr.tokens.ARB.id === '3148');
+
+const loader = loadCurated(curatedFile, universe);
+ok('loadCurated reads the overlay without a provider', loader.applied.length === 2 && !!loader.tokens.ARB.source);
+
 fs.rmSync(dir, { recursive: true, force: true });
 
 console.log('\n' + (fail ? 'FAILURES (' + fail + ')' : 'ALL UNLOCK CHECKS PASSED'));

@@ -81,9 +81,14 @@ jobs:
 
       - name: Build static bundle
         env:
-          # optional: DefiLlama API-plan key. Without it the unlock schedule is
-          # modelled and every unlock surface shows the MODELLED badge.
+          # optional unlock-schedule providers — the first key present wins:
+          # tokenomist → cryptorank → llama. With none of them the build falls
+          # back to data/unlocks.curated.json, then to the modelled schedule,
+          # and every unlock surface is labelled accordingly.
+          TOKENOMIST_API_KEY: ${{ secrets.TOKENOMIST_API_KEY || secrets.TOKENOMIST_KEY }}
+          CRYPTORANK_API_KEY: ${{ secrets.CRYPTORANK_API_KEY || secrets.CRYPTO_RANK_API_KEY }}
           LLAMA_API_KEY: ${{ secrets.LLAMA_API_KEY }}
+          UNLOCK_PROVIDER: ${{ vars.UNLOCK_PROVIDER }}
         run: node scripts/build.mjs
 
       - name: Test unlock normaliser

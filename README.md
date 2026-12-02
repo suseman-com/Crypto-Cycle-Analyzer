@@ -152,7 +152,7 @@ The data-source statement is shown in the header, and it is honoured literally:
 - The app attempts to fetch live prices from **public provider APIs directly in the browser** (CoinGecko's public endpoint is CORS-enabled). When that succeeds the badge reads **LIVE · PUBLIC API**.
 - When the endpoint is unreachable — offline, CORS-blocked, geo-blocked, rate-limited — it degrades to a **deterministic analytical model** and says so: the header pill reads `MODEL DATA · FALLBACK` and the data-source badge reads `PUBLIC API · MODEL FALLBACK`. Click the pill to retry.
 - The fallback is a **cycle-calibrated model**, not scraped history: halving-anchored phases (2016–18, 2019–22, 2023–26) with per-phase log-drift and volatility, a shared market factor for cross-sectional coherence, mean-reverting noise for realistic daily volatility, a Brownian bridge so phase amplitudes stay calibrated, and discrete shock windows (COVID, May 2021, FTX, Aug 2024, Feb 2025). Each asset is scaled to its quoted price, so live prices and model prices stay consistent with the same cycle shape.
-- **The fallback is never presented as live data.** Holder concentration and funding are snapshot values; unlock schedules are live only when the DefiLlama feed is configured, otherwise they are modelled and labelled `MODELLED` (see below). In live mode prices and market caps are overridden by the API response (see `js/live.js`).
+- **The fallback is never presented as live data.** Holder concentration and funding are snapshot values; unlock schedules are `LIVE · provider` only when a provider answered during the build, `CURATED` when the dates come from the hand-maintained overlay, and `MODELLED` otherwise (see below). In live mode prices and market caps are overridden by the API response (see `js/live.js`).
 
 ### Snapshot cache — why a re-open is instant
 
@@ -167,26 +167,42 @@ The snapshot holds prices, market caps and 24h changes only: no keys, no positio
 
 Sign the app up to any provider you prefer by editing `js/live.js` — the sync layer is a single `fetch`.
 
-### Unlock schedule — live vs modelled
+### Unlock schedule — live, curated or modelled
 
-The unlock calendar is the one dataset that cannot be pulled keyless from a public API, so it is explicitly two-state and **labelled at the point of use**:
+The unlock calendar is the one dataset no free public API serves, so it is explicitly three-state and **labelled at the point of use**:
 
-| State | What you see | Where the dates come from |
+| State | Badge | Where the dates come from |
 | --- | --- | --- |
-| **LIVE** | green `LIVE · DEFILLAMA` badge on the unlock card, in the screener panel and in the drawer | `data/unlocks.json` written at build time from the **DefiLlama Emissions API** |
-| **MODELLED** | amber `MODELLED` badge in the same three places | `buildUnlocks()` in `js/model.js` — a deterministic schedule calibrated to public vesting shapes (cliff/linear cadence, 0.25–3.9 % of supply), not published dates |
+| **live** | green `LIVE · <provider>` | a provider answered during the build (`data/unlocks.json`) |
+| **curated** | cyan `CURATED` | `data/unlocks.curated.json` — real dates entered by hand, with a `source` per asset |
+| **model** | amber `MODELLED` | `buildUnlocks()` in `js/model.js` — a deterministic schedule calibrated to public vesting shapes, not published dates |
 
-How the live path works:
+#### Providers
 
-1. `scripts/unlocks.mjs` runs during `scripts/build.mjs`. If the CI secret **`LLAMA_API_KEY`** is present it requests `pro-api.llama.fi/api/emission/{slug}` per asset, normalises the events into `data/unlocks.json` (`{d, pct, tokens, type}`) and records which symbols resolved.
-2. The key never reaches the browser — the artifact only carries the normalised snapshot.
-3. `js/unlocks.js` loads the snapshot once, `js/model.js` prefers provider events over the modelled schedule, so the timeline, the 12-month overhang, the unlock risk component and the screener all switch together.
-4. Assets without a provider response keep their modelled schedule; the badge is global, the drawer's **SOURCE STATUS** table lists exactly what is live.
-5. `.github/workflows/deploy.yml` runs daily at 06:17 UTC so the snapshot keeps up with new vesting events, and fails the build if a snapshot is malformed.
+`scripts/unlocks.mjs` runs inside `scripts/build.mjs` and speaks three APIs behind one normaliser:
 
-DefiLlama moved its unlocks endpoints to the **API plan** (the free host answers 402), so `LLAMA_API_KEY` needs a subscription — without it the site simply stays honest and modelled. To activate: add the secret, run the workflow, and check the badge turns green. `node scripts/unlocks.mjs` prints how many assets resolved and the last provider error.
+| Provider | Secret | Endpoint | Plan needed |
+| --- | --- | --- | --- |
+| **Tokenomist** (default pick) | `TOKENOMIST_API_KEY` | `GET /v5/unlock/events/{tokenId}` | Pro — $41.40/mo first year (regular $69/mo), 1,000 calls/month, ±1 year of events |
+| **CryptoRank** | `CRYPTORANK_API_KEY` | `GET /v3/currencies/{id}/vesting/events` | Pro — $475/mo |
+| **DefiLlama** | `LLAMA_API_KEY` | `GET /api/emission/{slug}` | API plan |
 
-**Historical caveat:** the price series, funding, concentration and supply figures are one snapshot or a calibrated model — only prices and (when configured) unlocks are fetched live, and the drawer says so row by row.
+Selection is automatic — the first key present wins in that order — and `UNLOCK_PROVIDER=tokenomist|cryptorank|llama|none` pins it. The key never reaches the browser: the build only ships the normalised snapshot.
+
+How the pieces fit:
+
+1. **curated overlay first** — `data/unlocks.curated.json` is merged before anything else, so real dates can be published with no subscription at all. Schema is in the file; each asset carries a `source` that the UI shows in the badge tooltip.
+2. **provider second** — provider events override the overlay for the same asset; the snapshot records `src: "provider" | "curated"` per asset, so the label can never drift.
+3. **model last** — assets with neither keep the modelled schedule.
+4. `js/unlocks.js` loads the snapshot once and `js/model.js` prefers it, so the timeline, the 12-month overhang, the unlock risk component and the screener switch together.
+5. `.github/workflows/deploy.yml` refreshes daily at 06:17 UTC, runs `tests/unlocks.mjs` before shipping and fails the build on a malformed snapshot.
+
+```bash
+# local check of what a build would produce
+node scripts/unlocks.mjs            # → dist/data/unlocks.json + a one-line status
+```
+
+**Historical caveat:** the price series, funding, concentration and supply figures are one snapshot or a calibrated model — only prices and (when configured) unlocks are fetched, and the drawer says so row by row.
 
 ---
 
@@ -210,8 +226,9 @@ js/screener.js      low-float / low-cap / mid-cap screener: float, per-cycle ret
 js/charts.js        dependency-free SVG charts (multi-line + bands, diverging bars, gauge,
                     unlock timeline, DCA curves, sparklines) and hover/tooltip binding
 js/live.js          public-API sync + local snapshot cache (localStorage, 10 min TTL)
-js/unlocks.js       unlock feed: loads data/unlocks.json, exposes LIVE vs MODELLED state
-scripts/unlocks.mjs build-time DefiLlama emissions fetch + normaliser (key stays in CI)
+js/unlocks.js       unlock feed: loads data/unlocks.json, exposes live / curated / modelled
+scripts/unlocks.mjs build-time provider fetch (Tokenomist · CryptoRank · DefiLlama) + curated overlay
+data/unlocks.curated.json  hand-maintained real unlock dates (no subscription needed)
 data/unlocks.json   generated per build (dist only) — normalised unlock snapshot
 js/app.js           state, rendering, event delegation, column rails, drawer
 tests/smoke.mjs     jsdom smoke test: boot, 139 render/interaction/snapshot/layout/mobile/PWA/screener/unlock assertions

@@ -76,9 +76,16 @@ DIRS.forEach((d) => copied.push(...copyDir(d)));
 /* ---- unlock schedule snapshot (provider key lives in CI, never in the browser) ---- */
 const unlockSnapshot = await generateUnlocks({
   out: path.join(DIST, 'data', 'unlocks.json'),
-  universe: loadUniverse(ROOT)
+  universe: loadUniverse(ROOT),
+  root: ROOT
 });
 copied.push({ rel: 'data/unlocks.json', size: fs.statSync(path.join(DIST, 'data', 'unlocks.json')).size });
+console.log('  unlocks           ' + (unlockSnapshot.mode === 'live'
+  ? 'LIVE · ' + unlockSnapshot.provider + ' (' + unlockSnapshot.resolved.length + ' assets)'
+  : unlockSnapshot.mode === 'curated'
+    ? 'CURATED (' + unlockSnapshot.curated.length + ' assets)'
+    : 'MODELLED · ' + (unlockSnapshot.reason || 'no feed') +
+      ' — set TOKENOMIST_API_KEY / CRYPTORANK_API_KEY / LLAMA_API_KEY, or fill data/unlocks.curated.json'));
 
 /* ---- content hash: assets are referenced as ?v=<hash> so a deploy can never
    be shadowed by a previously cached copy of app.js / styles.css ---- */

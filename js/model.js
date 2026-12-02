@@ -354,7 +354,7 @@
         var usd = e.tokens ? e.tokens * tok.price : (e.pct / 100) * tok.circ * tok.price;
         return {
           day: e.day, date: isoDate(e.day), pct: e.pct,
-          type: e.type, usd: usd, live: true
+          type: e.type, usd: usd, live: true, src: e.src || 'provider'
         };
       }).sort(function (a, b) { return a.day - b.day; });
     }

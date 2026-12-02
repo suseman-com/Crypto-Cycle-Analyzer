@@ -30,9 +30,12 @@
     'ptr.done': ['Prices updated', 'อัปเดตราคาแล้ว'],
 
     /* ---------- low-float screener ---------- */
-    'unlock.src.live': ['LIVE · DEFILLAMA', 'สด · DEFILLAMA'],
+    'unlock.src.live': ['LIVE · {p}', 'สด · {p}'],
+    'unlock.src.curated': ['CURATED', 'ข้อมูลคัดกรองเอง'],
     'unlock.src.model': ['MODELLED', 'แบบจำลอง'],
-    'unlock.src.liveTip': ['Unlock dates and sizes come from the DefiLlama emissions feed, snapshotted at build time ({d}).', 'วันที่และขนาดการปลดล็อกจากฟีด emissions ของ DefiLlama สแนปช็อตตอน build ({d})'],
+    'unlock.src.providerGeneric': ['PROVIDER', 'ผู้ให้บริการ'],
+    'unlock.src.liveTip': ['Unlock dates and sizes come from {p}, snapshotted at build time ({d}).', 'วันที่และขนาดการปลดล็อกมาจาก {p} สแนปช็อตตอน build ({d})'],
+    'unlock.src.curatedTip': ['Real unlock dates entered by hand in data/unlocks.curated.json ({d}) — sourced, but not fetched from an API in this build.', 'วันที่ปลดล็อกจริงที่กรอกเองใน data/unlocks.curated.json ({d}) — มีแหล่งที่มา แต่ไม่ได้ดึงจาก API ใน build นี้'],
     'unlock.src.modelTip': ['No unlock feed is configured. The dates and sizes below are a modelled schedule calibrated to public vesting shapes — not published dates.', 'ยังไม่ได้ตั้งค่าฟีดปลดล็อก วันที่และขนาดด้านล่างเป็นตารางแบบจำลองที่ปรับเทียบกับรูปร่าง vesting ทั่วไป ไม่ใช่วันที่ที่ประกาศจริง'],
 
     'scr.btn': ['Screener', 'สกรีนเนอร์'],
@@ -521,6 +524,7 @@
     'method.src.live': ['LIVE', 'สด'],
     'method.src.snapshot': ['PUBLIC SNAPSHOT', 'สแนปช็อตสาธารณะ'],
     'method.src.model': ['MODELLED', 'แบบจำลอง'],
+    'method.src.curated': ['CURATED FILE', 'ไฟล์ที่กรอกเอง'],
     'method.src.none': ['NOT CONFIGURED', 'ยังไม่ตั้งค่า'],
     'method.srcBadges': ['Providers named in the statement above — the SOURCE STATUS table below says which ones are actually live in this build.', 'ผู้ให้บริการตามข้อความด้านบน — ตารางสถานะแหล่งข้อมูลด้านล่างบอกว่าอันไหนเป็นข้อมูลสดจริงใน build นี้'],
     'method.src.snapNote': ['Unlock snapshot captured {d} (UTC) at build time.', 'สแนปช็อตการปลดล็อกบันทึกเมื่อ {d} (UTC) ตอน build'],

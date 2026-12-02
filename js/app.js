@@ -577,14 +577,10 @@
 
   /* ---------- unlock source badge ---------- */
   function unlockSourceBadge() {
-    var u = window.UNLOCKS;
-    var inf = u ? u.info() : { mode: 'model' };
-    var live = inf.mode === 'live';
-    var tip = live
-      ? t('unlock.src.liveTip', { d: (inf.generatedAt || '').slice(0, 10) || '—' })
-      : t('unlock.src.modelTip');
-    return '<span class="src-state ' + (live ? 'is-live' : 'is-model') + '" title="' + attr(tip) + '">' +
-      '<i class="src-dot"></i>' + t(live ? 'unlock.src.live' : 'unlock.src.model') + '</span>';
+    var lb = window.UNLOCKS && window.UNLOCKS.label ? window.UNLOCKS.label()
+      : { cls: 'is-model', text: t('unlock.src.model'), tip: t('unlock.src.modelTip') };
+    return '<span class="src-state ' + lb.cls + '" title="' + attr(lb.tip) + '">' +
+      '<i class="src-dot"></i>' + lb.text + '</span>';
   }
 
   /* ---------- install prompt ---------- */
@@ -1369,13 +1365,19 @@
       '<p>' + t2('method.provP') + '</p>' +
       (function () {
         var inf = window.UNLOCKS ? window.UNLOCKS.info() : { mode: 'model', count: 0, generatedAt: null };
-        var liveUnlock = inf.mode === 'live';
+        var liveUnlock = inf.mode === 'live' || inf.mode === 'curated';
         var priceMode = window.LIVE.info().mode;   /* live | snapshot | model */
         var priceLabel = priceMode === 'live' ? t2('method.src.live')
           : priceMode === 'snapshot' ? t2('method.src.snapshot') : t2('method.src.model');
         var rows = [
           [t2('method.src.prices'), priceLabel, priceMode === 'live' ? 'ok' : 'warn'],
-          [t2('method.src.unlocks'), liveUnlock ? t2('method.src.live') + ' · ' + inf.count : t2('method.src.model'), liveUnlock ? 'ok' : 'warn'],
+          [t2('method.src.unlocks'),
+            inf.mode === 'live'
+              ? (inf.provider || t2('method.src.live')) + ' · ' + inf.count
+              : inf.mode === 'curated'
+                ? t2('method.src.curated') + ' · ' + inf.count
+                : t2('method.src.model'),
+            liveUnlock ? 'ok' : 'warn'],
           [t2('method.src.history'), t2('method.src.model'), 'warn'],
           [t2('method.src.supply'), t2('method.src.snapshot'), 'dim']
         ];
@@ -1386,7 +1388,7 @@
           (liveUnlock && inf.generatedAt ? '<p class="dim">' + t2('method.src.snapNote', { d: inf.generatedAt.slice(0, 10) }) + '</p>' : '');
       })() +
       '<p class="dim src-caption">' + t2('method.srcBadges') + '</p>' +
-      '<div class="badge-row">' + ['Solana RPC', 'Helius', 'Alchemy', 'CoinGecko', 'Birdeye', 'TokenUnlocks', 'Vesting contracts', 'Perp funding feeds'].map(function (s) { return '<span class="src-badge">' + s + '</span>'; }).join('') +
+      '<div class="badge-row">' + ['CoinGecko', 'Tokenomist', 'CryptoRank', 'DefiLlama', 'Vesting contracts', 'On-chain holders', 'Perp funding feeds'].map(function (s) { return '<span class="src-badge">' + s + '</span>'; }).join('') +
       '<span class="src-badge build">build ' + BUILD + '</span></div>' +
       (function () {
         var inf = window.LIVE.info();
