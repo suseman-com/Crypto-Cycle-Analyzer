@@ -56,11 +56,25 @@ Directly under the control bar: the **current price of every asset you selected*
 - **DCA through previous bear markets** — same capital, monthly tranches through the drawdown vs a single entry at the cycle top.
 - **Six-gate pre-investment checklist** → combined risk, concentration, funding, altcoin cycle behaviour, DCA effectiveness, and an overall recommendation (**Favorable / Proceed with Caution / High Risk — Avoid or Reduce Size**) with a suggested position size, max position cap and review date.
 
+### Low-float screener (SCREENER button, `?view=screener`)
+A full-screen screen for thin-float assets, opened from the header or the fifth mobile tab. Nothing is painted until you open it, and the whole view is deep-linkable.
+
+- **Universe filter** — default **circulating supply < 50%** of total supply; a 65% mode admits older cycle-2 assets and `ALL FLOATS` shows the whole universe. Market-cap buckets: **micro (<$1B) · low cap ($1–5B) · mid cap ($5–20B) · large cap (>$20B)**, each chip showing how many assets pass the current float filter.
+- **Sort by market cap by default**; every column header re-sorts (market cap, float, cycle-3 return, 90-day return, next unlock, score) and clicking the same header flips the direction.
+- **Performance in every cycle to date** — C1 2016–18, C2 2019–22, C3 2023–26 columns; assets listed after a cycle began stay blank rather than being back-filled. A leaderboard strip names the best asset per cycle (and over 90 days) inside the current filter.
+- **Unlock schedule** — next event date, supply %, USD value, plus 90-day and 12-month overhang in the expanded row.
+- **Fundamentals** — category, age, market cap, fully diluted value, free float, top-10 concentration, funding (8h and APR), cycle beta, volume/market-cap and the combined risk score for the selected risk profile.
+- **Price-history snapshot** — listing, cycle-3 open, cycle-3 high, all-time high, now, drawdown from the cycle high, 90-day / 1-year / since-listing returns, and a full-history sparkline; every row also carries a compact sparkline in the table.
+- **Score** — 35% cycle performance (percentile across the universe) + 30% float scarcity + 20% unlock safety + 15% holder distribution. A screening aid, not a rating; the formula is printed at the bottom of the screen.
+- **Add to analysis** in the expanded row pushes the asset into the main terminal.
+
+Keyboard: `Esc` closes the layer. Share links carry `view=screener` plus `lf`, `cap` and `sc`, so a colleague opens the exact screen you were looking at.
+
 ### Mobile UI
 Phones get a purpose-built single-column app, not a shrunken desktop canvas (`html[data-ui="mobile"]`, decided by physical screen size + pointer/hover media queries + UA — `innerWidth` is useless here because the 1180 px desktop layout widens the layout viewport):
 
 - **Single-column flow** — one decision panel at a time (Portfolio · Risk · Strategy), full-width cards, no horizontal clipping. Hidden panels are not painted, and every chart re-measures when you switch, so nothing renders at desktop widths.
-- **Friendly reach** — a fixed four-item bottom navigation in the thumb zone (Portfolio / Risk / Strategy / Setup) with 52 px targets, safe-area padding for the home indicator, and a compact sticky header.
+- **Friendly reach** — a fixed five-item bottom navigation in the thumb zone (Portfolio / Risk / Strategy / Screener / Setup) with 52 px targets, safe-area padding for the home indicator, and a compact sticky header.
 - **Setup bottom sheet** — search, investment size, horizon, risk tolerance and the language switch live in a draggable-feeling sheet with a grab handle, scrim, 46 px inputs (16 px text so iOS does not zoom), preset chips and one full-width "Show results" action.
 - **Native gestures & states** — horizontal swipe between the three panels, `:active` press feedback on every control, momentum scrolling, snap-scrolling price ticker, `overscroll-behavior` containment, tap-highlight suppression, and the methodology drawer re-shaped into a bottom sheet.
 - **Readable re-flow** — portfolio summary becomes one row per figure with the value right-aligned, the risk gauge stacks above its verdict, metric grids go 2×2, tables scroll sideways instead of squeezing, and the insight bar stacks.
@@ -170,11 +184,13 @@ js/i18n.js          EN/TH dictionary + interpolating t() helper
 js/tokens.js        asset universe: 30 assets, supply, concentration, funding, unlock profile
 js/model.js         analytical engine: price paths, cycles, metrics, unlocks, funding,
                     risk scoring, portfolio, DCA simulation, formatters
+js/screener.js      low-float / low-cap / mid-cap screener: float, per-cycle returns,
+                    unlock overhang, fundamentals, price-history snapshot, score
 js/charts.js        dependency-free SVG charts (multi-line + bands, diverging bars, gauge,
                     unlock timeline, DCA curves, sparklines) and hover/tooltip binding
 js/live.js          public-API sync + local snapshot cache (localStorage, 10 min TTL)
 js/app.js           state, rendering, event delegation, column rails, drawer
-tests/smoke.mjs     jsdom smoke test: boot, 106 render/interaction/snapshot/layout/mobile/PWA assertions
+tests/smoke.mjs     jsdom smoke test: boot, 130 render/interaction/snapshot/layout/mobile/PWA/screener assertions
 tests/visual.mjs    optional puppeteer screenshot harness (needs a local chromium + a static
                     server; set PORT=8080 to reuse the preview server instead of :8765)
 scripts/build.mjs   assembles the deployable static bundle into dist/

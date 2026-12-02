@@ -243,7 +243,7 @@ check('layout: no runtime errors after toggling', errors.length === 0, errors.sl
 
 // ---- mobile UI shell (single-column flow + bottom nav)
 check('mobile ui: default mode is desktop on a desktop viewport', window.APP.mobile.mode() === 'desktop');
-check('mobile ui: bottom nav has four thumb targets', doc.querySelectorAll('#mbNav [data-tab]').length === 4);
+check('mobile ui: bottom nav has five thumb targets', doc.querySelectorAll('#mbNav [data-tab]').length === 5);
 window.APP.mobile.force(true);
 check('mobile ui: forcing mobile flips the shell', window.APP.mobile.mode() === 'mobile' && doc.documentElement.getAttribute('data-ui') === 'mobile');
 check('mobile ui: control bar moves into the setup sheet',
@@ -321,6 +321,76 @@ window.APP.applyParams('?t=full&h=full');
 check('share: unknown symbols and horizons are ignored safely',
   state.tokens.join(',') === 'SOL,LINK' && state.horizon === 'full',
   state.tokens.join(',') + ' / ' + state.horizon);
+
+// ---- low-float screener
+const scr = window.SCREENER;
+check('screener: header entry point and a fifth nav destination exist',
+  !!doc.getElementById('scrBtn') && !!doc.querySelector('#mbNav [data-tab="screener"]'));
+check('screener: closed and unpainted at rest',
+  scr.isOpen() === false && doc.getElementById('screener').hidden === true &&
+  doc.getElementById('screener').innerHTML === '');
+const base = scr.rows();
+check('screener: default filter keeps only <50% float assets',
+  base.length === 9 && base.every((r) => r.float < 50), base.map((r) => r.sym).join(','));
+check('screener: sorted by market cap by default',
+  base.every((r, i) => i === 0 || base[i - 1].mcap >= r.mcap) && base[0].sym === 'SUI',
+  base.slice(0, 4).map((r) => r.sym).join(','));
+check('screener: every row carries float, cycles, unlocks, risk and a score',
+  base.every((r) => typeof r.float === 'number' && r.risk && typeof r.score === 'number' &&
+    r.score >= 0 && r.score <= 100 && r.c3 !== undefined));
+check('screener: cycle performance uses the shared phase model',
+  base.every((r) => [r.c1, r.c2, r.c3].every((c) => c === null || (isFinite(c.r) && typeof c.partial === 'boolean'))));
+check('screener: unlock schedule resolves a next event with a supply percent',
+  base.every((r) => r.next === null || (r.next.pct > 0 && r.next.usd > 0 && r.days >= 0)));
+
+scr.open();
+check('screener: opens as a full-screen layer', scr.isOpen() && doc.documentElement.getAttribute('data-scr') === '1');
+check('screener: paints one row per match', doc.querySelectorAll('#screener .scr-row').length === 9);
+check('screener: headline stats render', doc.querySelectorAll('#screener .scr-stat').length === 5);
+check('screener: cycle leaderboard renders', doc.querySelectorAll('#screener .scr-l').length === 4);
+check('screener: table exposes market cap and float columns',
+  /MKT CAP/i.test(doc.getElementById('screener').textContent) && /FLOAT/.test(doc.getElementById('screener').textContent));
+
+doc.querySelector('#screener [data-cap="mid"]').click();
+check('screener: mid-cap filter narrows the list', scr.rows().every((r) => r.capKey === 'mid') && scr.rows().length === 1);
+doc.querySelector('#screener [data-cap="low"]').click();
+check('screener: low-cap filter returns the low-cap bucket', scr.rows().length === 4 && scr.rows().every((r) => r.capKey === 'low'));
+doc.querySelector('#screener [data-cap="all"]').click();
+doc.querySelector('#screener [data-lf="65"]').click();
+check('screener: widening float to 65% admits cycle-2 assets',
+  scr.rows().length > 9 && scr.rows().every((r) => r.float < 65) &&
+  scr.rows().some((r) => r.c2 !== null), scr.rows().length + ' rows');
+doc.querySelector('#screener [data-sort="c3"]').click();
+check('screener: sorting by cycle-3 return puts the best cycle first',
+  scr.rows()[0].c3.r >= scr.rows()[1].c3.r);
+doc.querySelector('#screener [data-lf="50"]').click();
+doc.querySelector('#screener [data-cap="all"]').click();
+doc.querySelector('#screener [data-sort="mcap"]').click();
+
+const firstRow = doc.querySelector('#screener .scr-row');
+firstRow.click();
+const det = doc.querySelector('#screener .scr-det');
+check('screener: a row expands into four analysis panels',
+  !!det && det.querySelectorAll('.scr-panel').length === 4 &&
+  /PERFORMANCE|ผลตอบแทน/.test(det.textContent));
+check('screener: the detail shows unlock dates and a price-history snapshot',
+  det.querySelectorAll('.scr-panel table tbody tr').length >= 4 && !!det.querySelector('.scr-spark-svg'));
+const addSym = det.querySelector('[data-add]').getAttribute('data-add');
+det.querySelector('[data-add]').click();
+check('screener: adding from the detail feeds the main analysis',
+  window.APP.state.tokens.indexOf(addSym) > -1, addSym);
+check('screener: the view and its filters ride along in the share link',
+  /view=screener/.test(window.APP.url()), window.APP.url());
+check('screener: no NaN / undefined / Infinity in the rendered screen',
+  !/NaN|undefined|Infinity/.test(doc.getElementById('screener').textContent));
+window.APP.remove(addSym);
+window.APP.applyParams('?t=BTC&view=screener&lf=65&cap=mid&sc=score');
+check('screener: a deep link restores the view and its filters',
+  scr.isOpen() && scr.filters().lf === 65 && scr.filters().cap === 'mid' && scr.filters().sort === 'score');
+check('screener: the restored filter is applied to the rows',
+  scr.rows().every((r) => r.capKey === 'mid' && r.float < 65), scr.rows().map((r) => r.sym).join(','));
+scr.close();
+check('screener: closes back to the dashboard', !scr.isOpen() && doc.documentElement.getAttribute('data-scr') === null);
 
 console.log('\n--- console output captured ---');
 logs.slice(0, 8).forEach((l) => console.log('   ' + l));
