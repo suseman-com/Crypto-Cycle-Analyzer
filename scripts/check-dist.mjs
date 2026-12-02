@@ -86,9 +86,16 @@ if (unlockPath) {
     const snap = JSON.parse(fs.readFileSync(unlockPath, 'utf8'));
     if (!snap || typeof snap !== 'object') problems.push('data/unlocks.json is not an object');
     else {
-      if (!['live', 'model'].includes(snap.mode)) problems.push('data/unlocks.json has no valid mode');
+      if (!['live', 'curated', 'model'].includes(snap.mode)) problems.push('data/unlocks.json has no valid mode');
       if (snap.mode === 'live' && (!snap.tokens || !Object.keys(snap.tokens).length)) {
         problems.push('data/unlocks.json says live but carries no events');
+      }
+      if (snap.mode === 'live' && !snap.provider) problems.push('data/unlocks.json is live but names no provider');
+      if (snap.mode === 'curated' && !(snap.curated || []).length) {
+        problems.push('data/unlocks.json says curated but lists no curated assets');
+      }
+      if (snap.mode !== 'model' && !(snap.resolved || []).length && !(snap.curated || []).length) {
+        problems.push('data/unlocks.json claims sourced data but resolved nothing');
       }
       Object.entries(snap.tokens || {}).forEach(([sym, entry]) => {
         if (!entry.events || !entry.events.length) problems.push('unlock events missing for ' + sym);

@@ -1,15 +1,19 @@
 /* ============================================================
-   UNLOCKS — live vesting schedule feed
+   UNLOCKS — sourced vesting schedule feed
    ------------------------------------------------------------
-   The deploy build writes data/unlocks.json from a provider
-   (DefiLlama Emissions, API key held in CI — never in the
-   browser). This module loads that snapshot once and answers
-   "what is scheduled for this symbol?".
+   The deploy build writes data/unlocks.json from one provider
+   (Tokenomist / CryptoRank / DefiLlama — key held in CI, never
+   in the browser) and/or from the hand-maintained overlay
+   data/unlocks.curated.json. This module loads that snapshot
+   once and answers "what is scheduled for this symbol?".
 
-   If the snapshot is missing, empty or says mode:"model", the
-   app keeps its modelled schedule and every unlock surface is
-   labelled MODELLED. Nothing is presented as live without a
-   provider response behind it.
+   Three states, each labelled in the UI:
+     live    – a provider answered during the build
+     curated – real dates entered by hand (no subscription)
+     model   – deterministic analytical schedule
+
+   Nothing is presented as sourced without a provider response or
+   an explicit curated entry behind it.
    ============================================================ */
 (function () {
   'use strict';
@@ -20,9 +24,11 @@
   var state = {
     mode: 'model',
     provider: null,
+    providerId: null,
     generatedAt: null,
     reason: 'loading',
     resolved: [],
+    curated: [],
     missing: []
   };
   var listeners = [];
@@ -38,19 +44,27 @@
     if (!snapshot || !snapshot.tokens || !Object.keys(snapshot.tokens).length) {
       state = {
         mode: 'model',
-        provider: (snapshot && snapshot.provider) || 'DefiLlama Emissions',
+        provider: (snapshot && snapshot.provider) || null,
+        providerId: (snapshot && snapshot.providerId) || null,
         generatedAt: (snapshot && snapshot.generatedAt) || null,
         reason: (snapshot && snapshot.reason) || 'empty-snapshot',
         resolved: [],
+        curated: [],
         missing: []
       };
     } else {
+      var mode = snapshot.mode === 'live' ? 'live' : snapshot.mode === 'curated' ? 'curated' : 'model';
+      var resolved = snapshot.resolved || Object.keys(snapshot.tokens);
+      var curated = snapshot.curated || [];
+      if (mode === 'model') { resolved = []; }
       state = {
-        mode: snapshot.mode === 'live' ? 'live' : 'model',
-        provider: snapshot.provider || 'DefiLlama Emissions',
+        mode: mode,
+        provider: snapshot.provider || null,
+        providerId: snapshot.providerId || null,
         generatedAt: snapshot.generatedAt || null,
         reason: snapshot.reason || null,
-        resolved: snapshot.resolved || Object.keys(snapshot.tokens),
+        resolved: resolved,
+        curated: curated,
         missing: snapshot.missing || []
       };
     }
@@ -69,9 +83,9 @@
       .catch(function () { return apply(null); });
   }
 
-  /* → [{ day, date, pct, tokens, type }] or null when unmapped */
+  /* → [{ day, date, pct, tokens, type, src }] or null when unmapped */
   function events(sym) {
-    if (!snapshot || state.mode !== 'live') return null;
+    if (!snapshot || state.mode === 'model') return null;
     var entry = snapshot.tokens[String(sym).toUpperCase()];
     if (!entry || !entry.events || !entry.events.length) return null;
     return entry.events.map(function (e) {
@@ -79,21 +93,48 @@
         day: typeof e.d === 'number' ? e.d : dayOf(e.date),
         pct: e.pct,
         tokens: e.tokens,
-        type: e.type || 'ecosystem'
+        type: e.type || 'ecosystem',
+        src: entry.src || state.mode
       };
     });
   }
 
   function has(sym) {
-    return !!(snapshot && state.mode === 'live' && snapshot.tokens[String(sym).toUpperCase()]);
+    return !!(snapshot && state.mode !== 'model' && snapshot.tokens[String(sym).toUpperCase()]);
   }
 
   function info() {
     return {
-      mode: state.mode, provider: state.provider, generatedAt: state.generatedAt,
-      reason: state.reason, resolved: state.resolved.slice(), missing: state.missing.slice(),
-      count: state.resolved.length
+      mode: state.mode,
+      provider: state.provider,
+      providerId: state.providerId,
+      generatedAt: state.generatedAt,
+      reason: state.reason,
+      resolved: state.resolved.slice(),
+      curated: state.curated.slice(),
+      missing: state.missing.slice(),
+      count: state.resolved.length + state.curated.filter(function (s) {
+        return state.resolved.indexOf(s) < 0;
+      }).length
     };
+  }
+
+  /* one source of truth for the provenance label, so the card, the
+     screener and the drawer can never disagree */
+  function label() {
+    var i = info();
+    var tr = function (k, v) {
+      return (window.I18N && window.I18N.t) ? window.I18N.t(k, v) : k;
+    };
+    var day = (i.generatedAt || '').slice(0, 10) || '—';
+    if (i.mode === 'live') {
+      var name = i.provider || tr('unlock.src.providerGeneric');
+      return { mode: 'live', cls: 'is-live', text: tr('unlock.src.live', { p: name }), tip: tr('unlock.src.liveTip', { p: name, d: day }) };
+    }
+    if (i.mode === 'curated') {
+      return { mode: 'curated', cls: 'is-curated', text: tr('unlock.src.curated'), tip: tr('unlock.src.curatedTip', { d: day }) };
+    }
+    return { mode: 'model', cls: 'is-model', text: tr('unlock.src.model'), tip: tr('unlock.src.modelTip') };
   }
 
   window.UNLOCKS = {
@@ -101,6 +142,7 @@
     events: events,
     has: has,
     info: info,
+    label: label,
     onChange: function (fn) { listeners.push(fn); },
     /* test seam — feed a snapshot without a network round-trip */
     _apply: function (snap) { return apply(snap); }

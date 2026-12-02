@@ -3,24 +3,61 @@
    unlocks.mjs — build-time unlock-schedule snapshot
    ------------------------------------------------------------
    The browser never holds an API key. Instead the deploy build
-   asks a provider for the vesting schedules, normalises them to
-   one small JSON file (dist/data/unlocks.json) and the app reads
-   that file at runtime.
+   asks one provider for the vesting schedules, normalises them
+   to one small JSON file (dist/data/unlocks.json) and the app
+   reads that file at runtime.
 
-   Provider: DefiLlama Emissions  (requires an API-plan key)
-     LLAMA_API_KEY  – key from https://defillama.com/subscription
-     LLAMA_BASE     – optional: override the API host (tests)
-     LLAMA_FIXTURES – optional: directory of <slug>.json fixtures
+   Providers (pick with UNLOCK_PROVIDER, else the first key set):
+     tokenomist   TOKENOMIST_API_KEY   /v5/unlock/events/{id}
+     cryptorank   CRYPTORANK_API_KEY   /v3/currencies/{id}/vesting/events
+     llama        LLAMA_API_KEY        /api/emission/{slug}
 
-   No key → the file records mode:"model" and the UI labels the
-   schedule MODELLED. Nothing is ever invented to look live.
+   A hand-maintained overlay, data/unlocks.curated.json, always
+   applies first so real dates can be published without buying an
+   API plan. Provider data overrides the overlay per asset; the
+   snapshot records which one every asset came from.
+
+   No key and no overlay → mode:"model" and every unlock surface
+   is labelled MODELLED. Nothing is invented to look live.
    ============================================================ */
 import fs from 'node:fs';
 import path from 'node:path';
 import vm from 'node:vm';
 
-/* our ticker → DefiLlama unlocks slug. A slug that is missing or
-   404s simply falls back to the modelled schedule for that asset. */
+/* ------------------------------------------------------------
+   provider registry
+   ------------------------------------------------------------ */
+export const PROVIDERS = {
+  tokenomist: {
+    label: 'Tokenomist',
+    keyEnv: 'TOKENOMIST_API_KEY',
+    base: 'https://api.tokenomist.ai',
+    docs: 'https://docs.tokenomist.ai',
+    auth: (key) => ({ 'x-api-key': key }),
+    note: 'unlock events, ±1 year on Pro (1,000 calls/month)'
+  },
+  cryptorank: {
+    label: 'CryptoRank',
+    keyEnv: 'CRYPTORANK_API_KEY',
+    base: 'https://api.cryptorank.io',
+    docs: 'https://docs.cryptorank.io',
+    auth: (key) => ({ 'X-Api-Key': key }),
+    note: 'vesting events, Pro plan'
+  },
+  llama: {
+    label: 'DefiLlama Emissions',
+    keyEnv: 'LLAMA_API_KEY',
+    base: 'https://pro-api.llama.fi',
+    docs: 'https://api-docs.defillama.com',
+    auth: (key) => ({ 'x-api-key': key }),
+    note: 'emissions endpoint, API plan'
+  }
+};
+
+const PROVIDER_ORDER = ['tokenomist', 'cryptorank', 'llama'];
+
+/* our ticker → provider token id / slug. A missing id, a 404 or an
+   unsupported asset simply falls back to the modelled schedule. */
 export const SYMBOL_SLUGS = {
   BTC: null, ETH: null, BNB: 'binance', XRP: null, ADA: 'cardano',
   SOL: 'solana', AVAX: 'avalanche', DOGE: null, LINK: 'chainlink',
@@ -31,125 +68,353 @@ export const SYMBOL_SLUGS = {
   JTO: 'jito', PEPE: null, WIF: null, BONK: null, POL: 'polygon'
 };
 
+/* allocation vocabulary → the four buckets the risk model uses */
 const CATEGORY = {
-  insiders: 'team', team: 'team', advisors: 'team',
-  investors: 'investor', privateSale: 'investor', publicSale: 'investor',
-  'private sale': 'investor', 'public sale': 'investor',
+  insiders: 'team', team: 'team', founders: 'team', founder: 'team', advisors: 'team',
+  'core contributors': 'team', contributors: 'team', employees: 'team',
+  investors: 'investor', 'private investors': 'investor', 'private sale': 'investor',
+  privateSale: 'investor', 'public investors': 'investor', 'public sale': 'investor',
+  publicSale: 'investor', seed: 'investor', 'seed round': 'investor',
+  strategic: 'investor', 'strategic round': 'investor', 'pre-seed': 'investor',
+  'series a': 'investor', 'series b': 'investor', 'venture capital': 'investor',
   ecosystem: 'ecosystem', community: 'ecosystem', rewards: 'ecosystem',
-  foundation: 'foundation', treasury: 'foundation',
-  airdrop: 'airdrop'
+  'community rewards': 'ecosystem', marketing: 'ecosystem', liquidity: 'ecosystem',
+  staking: 'ecosystem', 'ecosystem & community': 'ecosystem', mining: 'ecosystem',
+  foundation: 'foundation', treasury: 'foundation', reserve: 'foundation',
+  'protocol treasury': 'foundation', dao: 'foundation',
+  airdrop: 'airdrop', 'retroactive airdrop': 'airdrop'
 };
 
 function num(v) {
-  const n = typeof v === 'string' ? parseFloat(v) : v;
-  return typeof n === 'number' && isFinite(n) ? n : null;
+  if (typeof v === 'number') return isFinite(v) ? v : null;
+  if (typeof v === 'string') {
+    const n = parseFloat(v.replace(/[,\s]/g, ''));
+    return isFinite(n) ? n : null;
+  }
+  return null;
 }
+
+/* allocation names differ per provider ("Founder/Team", "Private Sale
+   Investors", "Community Rewards"), so fall back to keyword rules after
+   the exact table. Order matters: the first rule that matches wins. */
+const TYPE_RULES = [
+  ['airdrop', /airdrop|retroactive|genesis drop/],
+  ['team', /team|founder|advis|insider|contributor|employee|core\b/],
+  ['investor', /investor|private|public sale|pre-?sale|seed|strategic|venture|series|angel|round/],
+  ['foundation', /foundation|treasury|reserve|dao\b/],
+  ['ecosystem', /ecosystem|community|reward|marketing|liquidity|staking|mining|incentive|grant/]
+];
 
 function pickType(raw) {
-  if (!raw) return 'ecosystem';
-  const key = String(raw).trim();
-  return CATEGORY[key] || CATEGORY[key.toLowerCase()] || 'ecosystem';
+  if (!raw) return null;
+  const text = String(raw).trim().toLowerCase();
+  if (CATEGORY[text]) return CATEGORY[text];
+  const flat = text.replace(/[^a-z0-9]+/g, ' ').trim();
+  if (CATEGORY[flat]) return CATEGORY[flat];
+  for (const [bucket, re] of TYPE_RULES) if (re.test(flat)) return bucket;
+  return null;
 }
 
-/* The emissions payload has changed shape over time, so accept the
-   documented fields plus their common aliases; anything we cannot
-   read is dropped rather than guessed. */
+/* unix seconds | milliseconds | ISO string → whole days since epoch */
+function dayOf(v) {
+  if (v === null || v === undefined) return null;
+  if (typeof v === 'number' && isFinite(v)) {
+    const ms = v > 1e11 ? v : v * 1000;          /* ms if clearly ms */
+    return Math.floor(ms / 86400000);
+  }
+  const parsed = Date.parse(String(v));
+  return isFinite(parsed) ? Math.floor(parsed / 86400000) : null;
+}
+
+/* shared cleanup: derive missing percents, drop empties, sort, cap */
+function finalize(rows, meta) {
+  const asOf = meta.asOfDay || 0;
+  return rows
+    .filter((e) => e && e.d !== null && (e.tokens !== null || e.pct !== null))
+    .map((e) => {
+      let pct = e.pct;
+      if (pct === null && e.tokens !== null && meta.total) pct = (e.tokens / meta.total) * 100;
+      if (pct === null && e.tokens !== null && meta.circ) pct = (e.tokens / meta.circ) * 100;
+      return {
+        d: e.d,
+        pct: pct === null ? null : Math.round(pct * 1000) / 1000,
+        tokens: e.tokens === null ? null : Math.round(e.tokens),
+        type: e.type || 'ecosystem'
+      };
+    })
+    .filter((e) => e.pct !== null || e.tokens !== null)
+    .filter((e) => e.d >= asOf - 30)
+    .sort((a, b) => a.d - b.d)
+    .slice(0, 60);
+}
+
+/* ------------------------------------------------------------
+   normalisers — one per provider, same output shape
+   ------------------------------------------------------------ */
+
+/* DefiLlama emissions: documented fields plus long-standing aliases */
 export function normalizeEmission(json, meta) {
-  const events = json && (json.events || json.unlocks || (json.data && json.data.events)) || [];
+  const events = (json && (json.events || json.unlocks || (json.data && json.data.events))) || [];
   const out = [];
   for (const e of events) {
-    let ts = num(e.timestamp) || num(e.ts);
-    if (!ts && e.date) {
-      const parsed = Date.parse(e.date);
-      if (isFinite(parsed)) ts = Math.floor(parsed / 1000);
-    }
-    if (!ts) continue;
-    const day = Math.floor(ts / 86400);
-
+    const d = dayOf(num(e.timestamp) ?? num(e.ts) ?? e.date);
     const allocations = []
       .concat(e.cliffAllocations || [], e.linearAllocations || [], e.allocations || []);
     let tokens = num(e.noOfTokens) ?? num(e.tokens) ?? num(e.amount);
     if (tokens === null && allocations.length) {
       tokens = allocations.reduce((a, x) => a + (num(x.amount) ?? num(x.tokens) ?? 0), 0) || null;
     }
-    let pct = num(e.noOfTokensPct) ?? num(e.pct) ?? num(e.percent);
-    if (pct === null && tokens !== null && meta.total) pct = (tokens / meta.total) * 100;
-    if (pct === null && tokens !== null && meta.circ) pct = (tokens / meta.circ) * 100;
-    if (pct === null && tokens === null) continue;
-
+    const pct = num(e.noOfTokensPct) ?? num(e.pct) ?? num(e.percent);
     const rawType = e.category
       || (allocations[0] && (allocations[0].category || allocations[0].unlockType))
       || null;
+    out.push({ d, pct, tokens, type: pickType(rawType) });
+  }
+  return finalize(out, meta);
+}
 
+/* Tokenomist v5 unlock events:
+   { data:[{ unlockDate, cliffUnlocks:{ cliffAmount, cliffValue,
+     allocationBreakdown:[{ allocationName, standardAllocationName, cliffAmount }] } }] } */
+export function normalizeTokenomist(json, meta) {
+  const rows = Array.isArray(json) ? json : (json && (json.data || [])) || [];
+  const out = [];
+  for (const r of rows) {
+    if (!r) continue;
+    const d = dayOf(r.unlockDate ?? r.eventDate ?? num(r.timestamp) ?? num(r.ts) ?? r.date);
+    const cliff = r.cliffUnlocks || r.cliff || null;
+    const breakdown = []
+      .concat((cliff && cliff.allocationBreakdown) || r.allocationBreakdown || [], []);
+    let tokens = num(cliff && cliff.cliffAmount) ?? num(r.cliffAmount)
+      ?? num(r.totalCliffAmount) ?? num(r.amount) ?? num(r.tokens);
+    if (tokens === null && breakdown.length) {
+      tokens = breakdown.reduce((a, x) => a + (num(x.cliffAmount) ?? num(x.amount) ?? 0), 0) || null;
+    }
+    const pct = num(r.percentOfSupply) ?? num(r.noOfTokensPct) ?? num(r.pct) ?? num(r.percent);
+    /* the largest allocation names the event */
+    let type = null;
+    if (breakdown.length) {
+      const top = breakdown.slice().sort((a, b) =>
+        (num(b.cliffAmount) || 0) - (num(a.cliffAmount) || 0))[0];
+      type = pickType(top.standardAllocationName || top.allocationName);
+    }
+    out.push({ d, pct, tokens, type });
+  }
+  return finalize(out, meta);
+}
+
+/* CryptoRank v3 vesting events:
+   { data:[{ time(ms), allocationName, unlockTokens:"123", percentOfSupply }] } */
+export function normalizeCryptoRank(json, meta) {
+  const rows = (json && (json.data || json.events)) || [];
+  const out = [];
+  for (const r of rows) {
+    if (!r) continue;
     out.push({
-      d: day,
-      pct: Math.round(pct * 1000) / 1000,
-      tokens: tokens === null ? null : Math.round(tokens),
-      type: pickType(rawType)
+      d: dayOf(num(r.time) ?? num(r.timestamp) ?? r.date),
+      pct: num(r.percentOfSupply) ?? num(r.pct) ?? num(r.percent),
+      tokens: num(r.unlockTokens) ?? num(r.tokens) ?? num(r.amount),
+      type: pickType(r.allocationName || r.category || r.type)
     });
   }
-  out.sort((a, b) => a.d - b.d);
-  /* keep it small: events from the last 30 days onward, capped */
-  const asOf = meta.asOfDay;
-  return out.filter((e) => e.d >= asOf - 30).slice(0, 60);
+  return finalize(out, meta);
 }
 
-function json(url, key) {
-  const headers = { accept: 'application/json' };
-  if (key) headers['x-api-key'] = key;
-  return fetch(url, { headers }).then(async (r) => {
-    if (!r.ok) throw new Error(url + ' → HTTP ' + r.status);
-    return r.json();
-  });
+/* ------------------------------------------------------------
+   curated overlay — hand-maintained, no key required
+   ------------------------------------------------------------ */
+export function normalizeCurated(entry, meta) {
+  const rows = (entry && (entry.events || entry.unlocks)) || [];
+  const out = [];
+  for (const e of rows) {
+    out.push({
+      d: dayOf(num(e.timestamp) ?? num(e.ts) ?? e.date ?? e.day),
+      pct: num(e.pct) ?? num(e.percent),
+      tokens: num(e.tokens) ?? num(e.amount) ?? num(e.noOfTokens),
+      type: pickType(e.type || e.category || e.allocation)
+    });
+  }
+  return finalize(out, meta);
 }
 
+export function loadCurated(file, universe) {
+  if (!file || !fs.existsSync(file)) return { file: null, tokens: {}, applied: [] };
+  const raw = JSON.parse(fs.readFileSync(file, 'utf8'));
+  const tokens = {};
+  const applied = [];
+  for (const tok of universe) {
+    const entry = raw.tokens && raw.tokens[tok.sym];
+    if (!entry) continue;
+    const events = normalizeCurated(entry, { total: tok.total, circ: tok.circ, asOfDay: tok.asOfDay });
+    if (!events.length) continue;
+    tokens[tok.sym] = {
+      events,
+      src: 'curated',
+      source: entry.source || raw.source || 'curated'
+    };
+    applied.push(tok.sym);
+  }
+  return { file, tokens, applied };
+}
+
+/* ------------------------------------------------------------
+   provider selection + fetch plumbing
+   ------------------------------------------------------------ */
+export function pickProvider(env = {}) {
+  const forced = String(env.UNLOCK_PROVIDER || '').trim().toLowerCase();
+  if (forced === 'none' || forced === 'off') return null;
+  if (forced) return PROVIDERS[forced] ? forced : null;
+  for (const id of PROVIDER_ORDER) {
+    if (env[PROVIDERS[id].keyEnv]) return id;
+  }
+  return null;
+}
+
+function makeCtx({ providerId, env, fixtures }) {
+  const spec = PROVIDERS[providerId];
+  const key = env[spec.keyEnv] || '';
+  const base = (env.UNLOCK_BASE || spec.base).replace(/\/$/, '');
+  return {
+    providerId,
+    spec,
+    key,
+    base,
+    fixtures,
+    async get(url, fixtureNames) {
+      if (fixtures) {
+        for (const name of [].concat(fixtureNames)) {
+          const f = path.join(fixtures, name + '.json');
+          if (fs.existsSync(f)) return JSON.parse(fs.readFileSync(f, 'utf8'));
+        }
+        throw new Error('no fixture for ' + [].concat(fixtureNames)[0]);
+      }
+      if (!key) throw new Error('missing ' + spec.keyEnv);
+      const res = await fetch(url, { headers: { accept: 'application/json', ...spec.auth(key) } });
+      if (!res.ok) throw new Error(new URL(url).pathname + ' → HTTP ' + res.status);
+      const json = await res.json();
+      if (json && json.status === false) {
+        throw new Error(new URL(url).pathname + ' → ' + (json.errorMessage || 'provider error'));
+      }
+      return json;
+    }
+  };
+}
+
+async function idsFor(providerId, ctx, universe) {
+  const map = {};
+  try {
+    if (providerId === 'tokenomist') {
+      const list = await ctx.get(ctx.base + '/v5/token/list', ['token-list', 'tokenomist__token-list']);
+      const rows = Array.isArray(list) ? list : (list && list.data) || [];
+      for (const r of rows) if (r && r.symbol && r.id) map[String(r.symbol).toUpperCase()] = r.id;
+    } else if (providerId === 'cryptorank') {
+      const j = await ctx.get(ctx.base + '/v3/currencies/map', ['currencies-map', 'cryptorank__currencies-map']);
+      const rows = (j && (j.data || j)) || [];
+      for (const r of rows) if (r && r.symbol && r.id !== undefined) map[String(r.symbol).toUpperCase()] = r.id;
+    }
+  } catch (e) {
+    ctx.listError = String(e.message || e);
+  }
+  /* static fallback keeps a single failed lookup from killing every asset */
+  for (const t of universe) if (map[t.sym] === undefined && SYMBOL_SLUGS[t.sym]) map[t.sym] = SYMBOL_SLUGS[t.sym];
+  return map;
+}
+
+async function fetchToken(providerId, ctx, tok, id) {
+  const meta = { total: tok.total, circ: tok.circ, asOfDay: tok.asOfDay };
+  if (providerId === 'tokenomist') {
+    const payload = await ctx.get(
+      ctx.base + '/v5/unlock/events/' + encodeURIComponent(id) + '?page=1&pageSize=50',
+      ['tokenomist__' + id, id]
+    );
+    return normalizeTokenomist(payload, meta);
+  }
+  if (providerId === 'cryptorank') {
+    const payload = await ctx.get(
+      ctx.base + '/v3/currencies/' + encodeURIComponent(id) +
+      '/vesting/events?filter=upcoming&page=1&sortBy=time&sortOrder=asc',
+      ['cryptorank__' + id, String(id), tok.sym]
+    );
+    return normalizeCryptoRank(payload, meta);
+  }
+  const payload = await ctx.get(
+    ctx.base + '/api/emission/' + encodeURIComponent(id),
+    [id, tok.sym]
+  );
+  return normalizeEmission(payload, meta);
+}
+
+/* ------------------------------------------------------------
+   generate()
+   ------------------------------------------------------------ */
 export async function generate(opts = {}) {
   const env = opts.env || process.env;
   const outFile = opts.out || null;
-  const key = env.LLAMA_API_KEY || '';
-  const base = (env.LLAMA_BASE || 'https://pro-api.llama.fi').replace(/\/$/, '');
-  const fixtures = env.LLAMA_FIXTURES || '';
   const universe = opts.universe || [];
+  const root = opts.root || process.cwd();
+  const fixtures = env.UNLOCK_FIXTURES || env.LLAMA_FIXTURES || '';
 
   const snap = {
     mode: 'model',
-    provider: 'DefiLlama Emissions',
+    provider: null,
+    providerId: null,
     generatedAt: new Date().toISOString(),
-    reason: key || fixtures ? null : 'no-api-key',
+    reason: null,
     tokens: {},
     resolved: [],
+    curated: [],
     missing: []
   };
 
-  for (const tok of universe) {
-    const slug = SYMBOL_SLUGS[tok.sym];
-    if (!slug) { snap.missing.push(tok.sym); continue; }
-    try {
-      let payload;
-      if (fixtures) {
-        const f = path.join(fixtures, slug + '.json');
-        payload = JSON.parse(fs.readFileSync(f, 'utf8'));
-      } else if (key) {
-        payload = await json(base + '/api/emission/' + slug, key);
-      } else {
-        snap.missing.push(tok.sym);
-        continue;
-      }
-      const events = normalizeEmission(payload, {
-        total: tok.total, circ: tok.circ, asOfDay: tok.asOfDay
-      });
-      if (!events.length) { snap.missing.push(tok.sym); continue; }
-      snap.tokens[tok.sym] = { slug, events };
-      snap.resolved.push(tok.sym);
-    } catch (e) {
-      snap.missing.push(tok.sym);
-      snap.lastError = String(e.message || e);
-    }
+  /* 1 — curated overlay, always first */
+  const curatedPath = opts.curated || env.UNLOCK_CURATED || path.join(root, 'data', 'unlocks.curated.json');
+  let curated = { applied: [] };
+  try {
+    curated = loadCurated(curatedPath, universe);
+  } catch (e) {
+    snap.curatedError = String(e.message || e);
+  }
+  for (const sym of curated.applied) {
+    snap.tokens[sym] = curated.tokens[sym];
+    snap.curated.push(sym);
   }
 
+  /* 2 — provider */
+  const providerId = opts.provider || pickProvider(env);
+  if (!providerId) {
+    snap.reason = 'no-api-key';
+  } else {
+    const spec = PROVIDERS[providerId];
+    snap.providerId = providerId;
+    snap.provider = spec.label;
+    const ctx = makeCtx({ providerId, env, fixtures });
+    const ids = await idsFor(providerId, ctx, universe);
+
+    for (const tok of universe) {
+      const id = ids[tok.sym];
+      if (!id) { if (!snap.tokens[tok.sym]) snap.missing.push(tok.sym); continue; }
+      try {
+        const events = await fetchToken(providerId, ctx, tok, id);
+        if (!events.length) { if (!snap.tokens[tok.sym]) snap.missing.push(tok.sym); continue; }
+        snap.tokens[tok.sym] = { events, src: 'provider', id: String(id) };
+        snap.resolved.push(tok.sym);
+      } catch (e) {
+        if (!snap.tokens[tok.sym]) snap.missing.push(tok.sym);
+        snap.lastError = String(e.message || e);
+      }
+    }
+    if (ctx.listError) snap.listError = ctx.listError;
+  }
+
+  /* 3 — state */
   if (snap.resolved.length) {
     snap.mode = 'live';
     snap.reason = null;
+  } else if (snap.curated.length) {
+    snap.mode = 'curated';
+    if (!snap.reason) snap.reason = 'provider-empty';
+  } else {
+    snap.mode = 'model';
   }
 
   if (outFile) {
@@ -179,9 +444,15 @@ if (process.argv[1] && import.meta.url === 'file://' + process.argv[1]) {
   const root = path.resolve(import.meta.dirname, '..');
   const out = process.argv[2] || path.join(root, 'dist', 'data', 'unlocks.json');
   const universe = loadUniverse(root);
-  generate({ out, universe }).then((s) => {
+  generate({ out, universe, root }).then((s) => {
     console.log('unlocks snapshot →', out);
-    console.log('  mode:', s.mode, '| live:', s.resolved.length, '| modelled:', s.missing.length,
+    console.log('  mode:', s.mode, '| provider:', s.provider || '—',
+      '| live:', s.resolved.length, '| curated:', s.curated.length,
+      '| modelled:', s.missing.length,
       s.lastError ? '| last error: ' + s.lastError : '');
+    if (!s.provider) {
+      console.log('  set TOKENOMIST_API_KEY (or CRYPTORANK_API_KEY / LLAMA_API_KEY),');
+      console.log('  or fill data/unlocks.curated.json, to switch the schedule to real data.');
+    }
   });
 }

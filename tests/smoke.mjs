@@ -436,8 +436,9 @@ check('unlocks: the risk model reads the live next event',
 check('unlocks: the badge flips to LIVE', /LIVE/.test(unlockBadge() || ''), unlockBadge());
 window.APP.openDrawer();
 const srcTable = (doc.querySelector('.src-table') || {}).textContent || '';
-check('unlocks: the transparency drawer reports the live unlock source',
-  /LIVE/.test(srcTable) && /Unlock/i.test(srcTable));
+check('unlocks: the transparency drawer names the unlock provider',
+  /DefiLlama/.test(srcTable) && /Unlock/i.test(srcTable),
+  srcTable.replace(/\s+/g, ' ').slice(0, 80));
 doc.getElementById('drawerClose').click();
 UL._apply(null);           /* back to modelled for anything downstream */
 MU.resetUnlocks();
@@ -445,6 +446,37 @@ window.APP.remove('ARB');
 window.APP.render();
 check('unlocks: dropping the snapshot returns the app to modelled data',
   UL.info().mode === 'model' && !MU.unlocks(UN.get('ARB')).some((e) => e.live));
+
+// ---- curated overlay: real dates without a subscription, labelled CURATED
+window.APP.add('ARB');
+UL._apply({
+  mode: 'curated',
+  provider: null,
+  generatedAt: '2026-12-02T00:00:00.000Z',
+  tokens: { ARB: { src: 'curated', source: 'docs.arbitrum.foundation', events: [{ d: 20890, pct: 0.4, tokens: 40000000, type: 'team' }] } },
+  resolved: [],
+  curated: ['ARB'],
+  missing: []
+});
+MU.resetUnlocks();
+window.APP.render();
+const curatedLabel = unlockBadge();
+check('unlocks: a curated overlay is used but never called live',
+  MU.unlocks(UN.get('ARB'))[0].day === 20890 && /CURATED/.test(curatedLabel || '') && !/LIVE/.test(curatedLabel || ''),
+  curatedLabel);
+check('unlocks: curated events carry their provenance',
+  MU.unlocks(UN.get('ARB'))[0].src === 'curated');
+window.APP.openDrawer();
+const curatedTable = (doc.querySelector('.src-table') || {}).textContent || '';
+check('unlocks: the drawer separates curated from live feeds',
+  /CURATED/.test(curatedTable), curatedTable.replace(/\s+/g, ' ').slice(0, 90));
+doc.getElementById('drawerClose').click();
+UL._apply(null);
+MU.resetUnlocks();
+window.APP.remove('ARB');
+window.APP.render();
+check('unlocks: the feed reports its own label for any surface to reuse',
+  typeof window.UNLOCKS.label === 'function' && window.UNLOCKS.label().mode === 'model');
 
 console.log('\n--- console output captured ---');
 logs.slice(0, 8).forEach((l) => console.log('   ' + l));
