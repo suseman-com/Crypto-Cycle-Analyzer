@@ -308,6 +308,14 @@
   }
   function setTab(tab, silent) {
     if (tab === 'setup') { openSheet(); return; }
+    if (tab === 'screener') {
+      mobileTab = 'screener';
+      haptic(8);
+      paintTabs();
+      if (window.SCREENER) window.SCREENER.open();
+      return;
+    }
+    if (window.SCREENER && window.SCREENER.isOpen()) window.SCREENER.close();
     if (TAB_ORDER.indexOf(tab) === -1) tab = 'left';
     mobileTab = tab;
     haptic(8);
@@ -484,6 +492,13 @@
     if (state.risk !== 'moderate') q.push('r=' + state.risk);
     if (lang() !== 'en') q.push('l=' + lang());
     if (uiMode === 'mobile' && mobileTab !== 'left') q.push('tab=' + mobileTab);
+    if (window.SCREENER && window.SCREENER.isOpen()) {
+      var f = window.SCREENER.filters();
+      q.push('view=screener');
+      if (f.lf !== 50) q.push('lf=' + f.lf);
+      if (f.cap !== 'all') q.push('cap=' + f.cap);
+      if (f.sort !== 'mcap') q.push('sc=' + f.sort);
+    }
     return location.pathname + (q.length ? '?' + q.join('&') : '');
   }
   function syncURL() {
@@ -511,6 +526,15 @@
     if (r && ['conservative', 'moderate', 'aggressive'].indexOf(r) > -1) state.risk = r;
     var tab = q.get('tab');
     if (tab && TAB_ORDER.indexOf(tab) > -1) mobileTab = tab;
+    if (tab === 'screener') bootScreen = true;
+    if (q.get('view') === 'screener') bootScreen = true;
+    if (window.SCREENER) {
+      window.SCREENER.setFilters({
+        lf: parseInt(q.get('lf'), 10),
+        cap: q.get('cap') || '',
+        sort: q.get('sc') || ''
+      });
+    }
     lastURL = '';   /* force the next sync to normalise */
   }
   function shareLink() {
@@ -548,6 +572,8 @@
     }
     fallback();
   }
+
+  var bootScreen = false;   /* ?view=screener asked for the screener at boot */
 
   /* ---------- install prompt ---------- */
   var installEvent = null;
@@ -1308,6 +1334,10 @@
     renderCenter();
     renderRight();
     renderFooter();
+    if (window.SCREENER) {
+      window.SCREENER.setProfile(state.risk);
+      if (window.SCREENER.isOpen()) window.SCREENER.render();
+    }
   }
 
   /* ============================================================
@@ -1541,12 +1571,15 @@
     });
 
     /* drawer */
+    var scrBtn = $('#scrBtn');
+    if (scrBtn) scrBtn.addEventListener('click', function () { if (window.SCREENER) window.SCREENER.open(); });
     $('#methodBtn').addEventListener('click', openDrawer);
     $('#drawerClose').addEventListener('click', closeDrawer);
     $('#drawerScrim').addEventListener('click', closeDrawer);
     document.addEventListener('keydown', function (e) {
       if (e.key === 'Escape') {
         if (mobileOpen()) { hideMobileNotice(true); return; }
+        if (window.SCREENER && window.SCREENER.isOpen()) { window.SCREENER.close(); return; }
         if (!$('#mbSheet').hidden) { closeSheet(); return; }
         if (layout.focus) { toggleCol('unfocus'); return; }
         closeDrawer();
@@ -1603,6 +1636,18 @@
     document.documentElement.setAttribute('data-ui', uiMode);
     syncControls();
     registerSW();
+    if (window.SCREENER) {
+      window.SCREENER.setProfile(state.risk);
+      window.SCREENER.init();
+      window.SCREENER.setChangeHook(function (open) {
+        syncURL();
+        if (uiMode === 'mobile') {
+          if (open) mobileTab = 'screener';
+          else if (mobileTab === 'screener') mobileTab = 'left';
+          paintTabs();
+        }
+      });
+    }
 
     window.addEventListener('beforeinstallprompt', function (e) {
       e.preventDefault();
@@ -1611,6 +1656,7 @@
     });
     window.addEventListener('appinstalled', function () { installEvent = null; revealInstall(); toast(t('install.done')); });
     bindPullToRefresh();
+    if (bootScreen && window.SCREENER) window.SCREENER.open();
     /* paint from the snapshot first — a re-open shows data instantly
        and skips the network entirely while the snapshot is fresh */
     window.LIVE.hydrate();
