@@ -1562,3 +1562,25 @@ html[data-ui="mobile"] .scr-rets{grid-template-columns:1fr}
 html[data-ui="mobile"] .scr-legend,html[data-ui="mobile"] .scr-note{font-size:9.6px}
 html[data-ui="mobile"] .mbnav{grid-template-columns:repeat(5,1fr)}
 html[data-ui="mobile"] .scr-btn{display:none}
+
+/* ============================================================
+   SOURCE STATE — LIVE vs MODELLED labels
+   ============================================================ */
+.src-state{
+  display:inline-flex;align-items:center;gap:4px;
+  padding:2px 6px;border-radius:6px;
+  font-size:7.8px;font-weight:700;letter-spacing:.6px;
+  border:1px solid var(--line);white-space:nowrap;
+}
+.src-state .src-dot{width:5px;height:5px;border-radius:50%;background:currentColor;flex:0 0 auto}
+.src-state.is-live{color:var(--green);border-color:rgba(59,229,139,.32);background:rgba(59,229,139,.10)}
+.src-state.is-model{color:var(--amber);border-color:rgba(255,176,32,.3);background:rgba(255,176,32,.09)}
+.src-state.is-dim{color:var(--txt-4);border-color:var(--line)}
+.src-state.mini{font-size:7.2px;padding:1.5px 5px;letter-spacing:.5px;margin-left:6px;vertical-align:1px}
+.card-tools .src-state{margin-left:0}
+.drawer-table .src-state{font-size:8px}
+@media (max-width:1400px){
+  .card-tools .src-state{letter-spacing:.3px}
+}
+
+.src-caption{font-size:9.4px;color:var(--txt-4);margin:2px 0 6px}

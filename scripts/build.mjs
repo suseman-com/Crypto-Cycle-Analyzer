@@ -6,6 +6,7 @@
 import fs from 'node:fs';
 import path from 'node:path';
 import crypto from 'node:crypto';
+import { generate as generateUnlocks, loadUniverse } from './unlocks.mjs';
 
 const ROOT = path.resolve(import.meta.dirname, '..');
 const DIST = path.join(ROOT, 'dist');
@@ -39,6 +40,9 @@ const HEADERS = `# Cloudflare Workers static assets
 
 /js/*
   Cache-Control: public, max-age=31536000, immutable
+
+/data/*
+  Cache-Control: public, max-age=0, must-revalidate
 `;
 
 function copyFile(rel) {
@@ -68,6 +72,13 @@ fs.mkdirSync(DIST, { recursive: true });
 const copied = [];
 FILES.forEach((f) => copied.push(copyFile(f)));
 DIRS.forEach((d) => copied.push(...copyDir(d)));
+
+/* ---- unlock schedule snapshot (provider key lives in CI, never in the browser) ---- */
+const unlockSnapshot = await generateUnlocks({
+  out: path.join(DIST, 'data', 'unlocks.json'),
+  universe: loadUniverse(ROOT)
+});
+copied.push({ rel: 'data/unlocks.json', size: fs.statSync(path.join(DIST, 'data', 'unlocks.json')).size });
 
 /* ---- content hash: assets are referenced as ?v=<hash> so a deploy can never
    be shadowed by a previously cached copy of app.js / styles.css ---- */

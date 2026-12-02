@@ -10,8 +10,10 @@
     "check:dist": "node scripts/check-dist.mjs",
     "predeploy": "node scripts/build.mjs && node scripts/check-dist.mjs",
     "deploy": "npx --yes wrangler@4 deploy",
-    "test": "node tests/smoke.mjs",
-    "visual": "node tests/visual.mjs"
+    "test": "node tests/smoke.mjs && node tests/unlocks.mjs",
+    "visual": "node tests/visual.mjs",
+    "test:unlocks": "node tests/unlocks.mjs",
+    "unlocks": "node scripts/unlocks.mjs"
   },
   "keywords": [
     "crypto",

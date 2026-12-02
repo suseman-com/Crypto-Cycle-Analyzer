@@ -392,6 +392,60 @@ check('screener: the restored filter is applied to the rows',
 scr.close();
 check('screener: closes back to the dashboard', !scr.isOpen() && doc.documentElement.getAttribute('data-scr') === null);
 
+// ---- unlock schedule: modelled by default, live when a provider snapshot exists
+const UL = window.UNLOCKS, MU = window.MODEL, UN = window.UNIVERSE;
+check('unlocks: no provider snapshot in the test bundle → modelled feed',
+  UL.info().mode === 'model' && UL.info().count === 0);
+window.APP.add('ARB');
+const unlockBadge = () => {
+  const card = [...doc.querySelectorAll('#colCenter .card')]
+    .find((c) => c.querySelector('.card-tools .src-state'));
+  return card ? card.querySelector('.src-state').textContent : null;
+};
+check('unlocks: the schedule is labelled MODELLED when nothing is configured',
+  /MODELLED/.test(unlockBadge() || ''), unlockBadge());
+const modelledCount = MU.unlocks(UN.get('ARB')).length;
+check('unlocks: the modelled schedule still renders', modelledCount > 0, modelledCount + ' events');
+
+UL._apply({
+  mode: 'live',
+  provider: 'DefiLlama Emissions',
+  generatedAt: '2026-12-02T00:00:00.000Z',
+  tokens: {
+    ARB: {
+      slug: 'arbitrum',
+      events: [
+        { d: 20804, pct: 0.926, tokens: 92600000, type: 'team' },
+        { d: 20834, pct: 0.42, tokens: 42000000, type: 'investor' }
+      ]
+    }
+  },
+  resolved: ['ARB'],
+  missing: []
+});
+MU.resetUnlocks();
+window.APP.render();
+const liveEvents = MU.unlocks(UN.get('ARB'));
+check('unlocks: a provider snapshot replaces the modelled dates',
+  liveEvents.length === 2 && liveEvents[0].live === true && liveEvents[0].day === 20804,
+  liveEvents.map((e) => e.day).join(','));
+check('unlocks: live token amounts convert to USD at the current price',
+  Math.abs(liveEvents[0].usd - 92600000 * UN.get('ARB').price) < 1);
+check('unlocks: the risk model reads the live next event',
+  MU.riskOf(UN.get('ARB'), 'moderate').daysTo === 20804 - MU.AS_OF);
+check('unlocks: the badge flips to LIVE', /LIVE/.test(unlockBadge() || ''), unlockBadge());
+window.APP.openDrawer();
+const srcTable = (doc.querySelector('.src-table') || {}).textContent || '';
+check('unlocks: the transparency drawer reports the live unlock source',
+  /LIVE/.test(srcTable) && /Unlock/i.test(srcTable));
+doc.getElementById('drawerClose').click();
+UL._apply(null);           /* back to modelled for anything downstream */
+MU.resetUnlocks();
+window.APP.remove('ARB');
+window.APP.render();
+check('unlocks: dropping the snapshot returns the app to modelled data',
+  UL.info().mode === 'model' && !MU.unlocks(UN.get('ARB')).some((e) => e.live));
+
 console.log('\n--- console output captured ---');
 logs.slice(0, 8).forEach((l) => console.log('   ' + l));
 if (errors.length) { console.log('\nERRORS:'); errors.slice(0, 10).forEach((e) => console.log('  ' + e)); }

@@ -575,6 +575,18 @@
 
   var bootScreen = false;   /* ?view=screener asked for the screener at boot */
 
+  /* ---------- unlock source badge ---------- */
+  function unlockSourceBadge() {
+    var u = window.UNLOCKS;
+    var inf = u ? u.info() : { mode: 'model' };
+    var live = inf.mode === 'live';
+    var tip = live
+      ? t('unlock.src.liveTip', { d: (inf.generatedAt || '').slice(0, 10) || '—' })
+      : t('unlock.src.modelTip');
+    return '<span class="src-state ' + (live ? 'is-live' : 'is-model') + '" title="' + attr(tip) + '">' +
+      '<i class="src-dot"></i>' + t(live ? 'unlock.src.live' : 'unlock.src.model') + '</span>';
+  }
+
   /* ---------- install prompt ---------- */
   var installEvent = null;
   function revealInstall() {
@@ -995,7 +1007,9 @@
     }).join('');
 
     html += '<div class="card">' +
-      cardHead('center.unlock.title', t('center.unlock.sub'), ev12.length ? '<span class="tag amber">' + ev12.length + ' ' + t('unlock.events') + '</span>' : '<span class="tag green">' + t('unlock.none') + '</span>', 'amber') +
+      cardHead('center.unlock.title', t('center.unlock.sub'),
+        (ev12.length ? '<span class="tag amber">' + ev12.length + ' ' + t('unlock.events') + '</span>' : '<span class="tag green">' + t('unlock.none') + '</span>') +
+        unlockSourceBadge(), 'amber') +
       (ev12.length ? '<div class="chart-wrap">' + timelineSvg + '</div>' +
         '<div class="unlock-strip">' +
         usCell(t('unlock.next'), nextEv ? (nextEv.day - M.AS_OF) + t('c.d') : '—', nextEv ? nextEv.tok.sym + ' · ' + M.fmtDayMonth(nextEv.day) : '') +
@@ -1353,6 +1367,25 @@
       '<div class="prov-note"><p class="prov-statement">' + t2('ds.statement') + '</p>' +
       '<span class="ds-badge" id="dsBadge">' + t2('ds.badge') + '</span></div>' +
       '<p>' + t2('method.provP') + '</p>' +
+      (function () {
+        var inf = window.UNLOCKS ? window.UNLOCKS.info() : { mode: 'model', count: 0, generatedAt: null };
+        var liveUnlock = inf.mode === 'live';
+        var priceMode = window.LIVE.info().mode;   /* live | snapshot | model */
+        var priceLabel = priceMode === 'live' ? t2('method.src.live')
+          : priceMode === 'snapshot' ? t2('method.src.snapshot') : t2('method.src.model');
+        var rows = [
+          [t2('method.src.prices'), priceLabel, priceMode === 'live' ? 'ok' : 'warn'],
+          [t2('method.src.unlocks'), liveUnlock ? t2('method.src.live') + ' · ' + inf.count : t2('method.src.model'), liveUnlock ? 'ok' : 'warn'],
+          [t2('method.src.history'), t2('method.src.model'), 'warn'],
+          [t2('method.src.supply'), t2('method.src.snapshot'), 'dim']
+        ];
+        return '<h3>' + t2('method.src') + '</h3><p>' + t2('method.srcP') + '</p>' +
+          '<table class="drawer-table src-table">' + rows.map(function (r) {
+            return '<tr><td>' + r[0] + '</td><td><span class="src-state mini is-' + (r[2] === 'ok' ? 'live' : r[2] === 'warn' ? 'model' : 'dim') + '">' + r[1] + '</span></td></tr>';
+          }).join('') + '</table>' +
+          (liveUnlock && inf.generatedAt ? '<p class="dim">' + t2('method.src.snapNote', { d: inf.generatedAt.slice(0, 10) }) + '</p>' : '');
+      })() +
+      '<p class="dim src-caption">' + t2('method.srcBadges') + '</p>' +
       '<div class="badge-row">' + ['Solana RPC', 'Helius', 'Alchemy', 'CoinGecko', 'Birdeye', 'TokenUnlocks', 'Vesting contracts', 'Perp funding feeds'].map(function (s) { return '<span class="src-badge">' + s + '</span>'; }).join('') +
       '<span class="src-badge build">build ' + BUILD + '</span></div>' +
       (function () {
@@ -1656,6 +1689,12 @@
     });
     window.addEventListener('appinstalled', function () { installEvent = null; revealInstall(); toast(t('install.done')); });
     bindPullToRefresh();
+    if (window.UNLOCKS) {
+      window.UNLOCKS.load(function () {
+        window.MODEL.resetUnlocks();
+        render();
+      });
+    }
     if (bootScreen && window.SCREENER) window.SCREENER.open();
     /* paint from the snapshot first — a re-open shows data instantly
        and skips the network entirely while the snapshot is fresh */

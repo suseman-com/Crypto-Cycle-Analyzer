@@ -11,7 +11,8 @@
 
   /* cat: L1 · L2 · DeFi · Oracle · AI · Meme · Infra
      beta: cycle amplification vs BTC
-     unlock: none | low | med | high  (public vesting overhang)
+     unlock: none | low | med | high  (vesting-overhang shape used by the
+             modelled schedule when no provider feed is configured)
      top10/top50: % of circulating supply held by top wallets
      funding: current 8h perp funding rate in %  */
   var RAW = [

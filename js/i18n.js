@@ -30,6 +30,11 @@
     'ptr.done': ['Prices updated', 'อัปเดตราคาแล้ว'],
 
     /* ---------- low-float screener ---------- */
+    'unlock.src.live': ['LIVE · DEFILLAMA', 'สด · DEFILLAMA'],
+    'unlock.src.model': ['MODELLED', 'แบบจำลอง'],
+    'unlock.src.liveTip': ['Unlock dates and sizes come from the DefiLlama emissions feed, snapshotted at build time ({d}).', 'วันที่และขนาดการปลดล็อกจากฟีด emissions ของ DefiLlama สแนปช็อตตอน build ({d})'],
+    'unlock.src.modelTip': ['No unlock feed is configured. The dates and sizes below are a modelled schedule calibrated to public vesting shapes — not published dates.', 'ยังไม่ได้ตั้งค่าฟีดปลดล็อก วันที่และขนาดด้านล่างเป็นตารางแบบจำลองที่ปรับเทียบกับรูปร่าง vesting ทั่วไป ไม่ใช่วันที่ที่ประกาศจริง'],
+
     'scr.btn': ['Screener', 'สกรีนเนอร์'],
     'scr.kicker': ['LOW FLOAT SCREENER', 'สกรีนเนอร์หุ้นลอยตัวต่ำ'],
     'scr.title': ['Low float, cycle by cycle', 'หุ้นลอยตัวต่ำ ผลตอบแทนรายรอบ'],
@@ -129,8 +134,8 @@
     'scr.fund.years': ['{n} yrs', '{n} ปี'],
     'scr.add': ['Add to analysis', 'เพิ่มเข้าวิเคราะห์'],
     'scr.added': ['{s} added to the analysis', 'เพิ่ม {s} เข้าวิเคราะห์แล้ว'],
-    'scr.legend': ['Float = circulating ÷ total supply from the public supply feed. Cycle returns are daily-close returns inside each halving cycle; assets not listed yet are left blank rather than back-filled. Unlock dates come from public vesting contracts. Score = 35% cycle performance + 30% float scarcity + 20% unlock safety + 15% holder distribution — a screening aid, not a rating.',
-      'ลอยตัว = อุปทานหมุนเวียน ÷ อุปทานทั้งหมดจากฟีดสาธารณะ ผลตอบแทนรายรอบคำนวณจากราคาปิดรายวันในแต่ละรอบฮาล์ฟวิ่ง สินทรัพย์ที่ยังไม่จดทะเบียนจะเว้นว่าง ไม่เติมข้อมูลย้อนหลัง วันที่ปลดล็อกอ้างอิงสัญญา vesting สาธารณะ คะแนน = 35% ผลตอบแทนรอบ + 30% ความจำกัดของลอยตัว + 20% ความปลอดภัยของการปลดล็อก + 15% การกระจายผู้ถือ — ใช้คัดกรองเท่านั้น ไม่ใช่การจัดอันดับ'],
+    'scr.legend': ['Float = circulating ÷ total supply from the public supply feed. Cycle returns are daily-close returns inside each halving cycle; assets not listed yet are left blank rather than back-filled. Unlock dates come from the DefiLlama emissions feed when it is configured (LIVE badge), otherwise they are modelled. Score = 35% cycle performance + 30% float scarcity + 20% unlock safety + 15% holder distribution — a screening aid, not a rating.',
+      'ลอยตัว = อุปทานหมุนเวียน ÷ อุปทานทั้งหมดจากฟีดสาธารณะ ผลตอบแทนรายรอบคำนวณจากราคาปิดรายวันในแต่ละรอบฮาล์ฟวิ่ง สินทรัพย์ที่ยังไม่จดทะเบียนจะเว้นว่าง ไม่เติมข้อมูลย้อนหลัง วันที่ปลดล็อกมาจากฟีด DefiLlama เมื่อตั้งค่าไว้ (ป้าย LIVE) มิฉะนั้นเป็นแบบจำลอง คะแนน = 35% ผลตอบแทนรอบ + 30% ความจำกัดของลอยตัว + 20% ความปลอดภัยของการปลดล็อก + 15% การกระจายผู้ถือ — ใช้คัดกรองเท่านั้น ไม่ใช่การจัดอันดับ'],
     'scr.disclaimer': ['Screening output only. Low float cuts both ways: thinner supply supports price but concentrates unlock risk.', 'ผลจากการคัดกรองเท่านั้น ลอยตัวต่ำมีสองด้าน: อุปทานน้อยช่วยพยุงราคา แต่ก็รวมความเสี่ยงการปลดล็อกไว้ด้วย'],
 
     /* ---------- mobile / desktop-mode notice ---------- */
@@ -366,7 +371,7 @@
     'unlock.in': ['IN', 'อีก'],
     'unlock.size': ['SIZE', 'ขนาด'],
     'unlock.none': ['NO SCHEDULED UNLOCK', 'ไม่มีกำหนดปลดล็อก'],
-    'unlock.none.txt': ['Fully circulating or no public vesting contract — supply is not a forward risk here.', 'หมุนเวียนเต็มหรือไม่มีสัญญา vesting สาธารณะ — อุปทานไม่ใช่ความเสี่ยงล่วงหน้า'],
+    'unlock.none.txt': ['Fully circulating, or no further release scheduled — supply is not a forward risk here.', 'หมุนเวียนเต็มหรือไม่มีกำหนดปลดล็อกเพิ่ม — อุปทานไม่ใช่ความเสี่ยงล่วงหน้า'],
     'unlock.12m': ['12M SCHEDULE', 'แผน 12 เดือน'],
     'unlock.avgAsset': ['avg / asset', 'เฉลี่ย/สินทรัพย์'],
     'unlock.events': ['events', 'รายการ'],
@@ -507,11 +512,24 @@
     'method.dcaP': ['Equal capital is deployed either as a single entry on day one, or in equal monthly tranches across the same window. Both strategies use the same daily closes, no fees or slippage are applied, and all values are marked at the window end.', 'เงินจำนวนเท่ากันถูกใช้ลงครั้งเดียวในวันแรก หรือแบ่งซื้อรายเดือนเท่า ๆ กันในช่วงเดียวกัน ทั้งสองกลยุทธ์ใช้ราคาปิดรายวันชุดเดียวกัน ไม่หักค่าธรรมเนียมหรือค่าลื่นไถล และคิดมูลค่าที่จุดสิ้นสุดช่วง'],
     'method.cyc': ['CYCLE DEFINITIONS', 'นิยามรอบตลาด'],
     'method.cycP': ['Phases are set by halving-anchored macro cycles: accumulation, bull, distribution, bear. Returns are computed from daily closes inside each phase; assets not yet listed in a phase are left blank rather than back-filled.', 'ช่วงต่าง ๆ กำหนดตามรอบมหภาคที่ยึดฮาล์ฟวิ่ง: สะสม ขาขึ้น แจกจ่าย ขาลง ผลตอบแทนคำนวณจากราคาปิดรายวันในแต่ละช่วง สินทรัพย์ที่ยังไม่จดทะเบียนจะเว้นว่าง ไม่เติมข้อมูลย้อนหลัง'],
+    'method.src': ['SOURCE STATUS', 'สถานะแหล่งข้อมูล'],
+    'method.srcP': ['What is live right now, and what is modelled. A source only counts as live when the build actually received a response from it; anything else is labelled MODELLED on the surface that uses it.', 'อะไรคือข้อมูลสดและอะไรคือแบบจำลอง แหล่งข้อมูลจะนับเป็นสดก็ต่อเมื่อตอน build ได้รับคำตอบจริงจากแหล่งนั้น นอกนั้นจะติดป้าย MODELLED บนหน้าที่ใช้ข้อมูลนั้น'],
+    'method.src.prices': ['Prices · 24h change · market cap', 'ราคา · เปลี่ยน 24 ชม. · มูลค่าตลาด'],
+    'method.src.unlocks': ['Unlock schedules', 'ตารางปลดล็อก'],
+    'method.src.history': ['Price history (5y daily closes)', 'ราคาย้อนหลัง (ปิดรายวัน 5 ปี)'],
+    'method.src.supply': ['Supply · concentration · funding', 'อุปทาน · การกระจุกตัว · funding'],
+    'method.src.live': ['LIVE', 'สด'],
+    'method.src.snapshot': ['PUBLIC SNAPSHOT', 'สแนปช็อตสาธารณะ'],
+    'method.src.model': ['MODELLED', 'แบบจำลอง'],
+    'method.src.none': ['NOT CONFIGURED', 'ยังไม่ตั้งค่า'],
+    'method.srcBadges': ['Providers named in the statement above — the SOURCE STATUS table below says which ones are actually live in this build.', 'ผู้ให้บริการตามข้อความด้านบน — ตารางสถานะแหล่งข้อมูลด้านล่างบอกว่าอันไหนเป็นข้อมูลสดจริงใน build นี้'],
+    'method.src.snapNote': ['Unlock snapshot captured {d} (UTC) at build time.', 'สแนปช็อตการปลดล็อกบันทึกเมื่อ {d} (UTC) ตอน build'],
+
     'method.scr': ['LOW-FLOAT SCREENER', 'สกรีนเนอร์หุ้นลอยตัวต่ำ'],
     'method.scrP': ['The screener works only on the same supply, price and vesting data as the terminal — no extra source, no estimates. Free float = circulating supply ÷ total supply. Cycle performance is the daily-close return inside each halving cycle (bull phase shown in the table; assets not yet listed stay blank). The score is a screening aid, not a rating: 0.35 × cycle-performance percentile + 0.30 × float scarcity (100 − float%) + 0.20 × unlock safety (100 − 12-month overhang × 14) + 0.15 × holder distribution (100 − (top-10% − 30) × 2.4).',
       'สกรีนเนอร์ใช้เฉพาะข้อมูลอุปทาน ราคา และตาราง vesting ชุดเดียวกับแดชบอร์ด — ไม่มีแหล่งข้อมูลเพิ่มและไม่ประมาณค่า ลอยตัว = อุปทานหมุนเวียน ÷ อุปทานทั้งหมด ผลตอบแทนรายรอบคือผลตอบแทนจากราคาปิดในแต่ละรอบฮาล์ฟวิ่ง (ตารางแสดงช่วงขาขึ้น สินทรัพย์ที่ยังไม่จดทะเบียนจะเว้นว่าง) คะแนนใช้เพื่อคัดกรอง ไม่ใช่การจัดอันดับ: 0.35 × เปอร์เซ็นไทล์ผลตอบแทนรอบ + 0.30 × ความจำกัดของลอยตัว (100 − ลอยตัว%) + 0.20 × ความปลอดภัยของการปลดล็อก (100 − ภาระ 12 เดือน × 14) + 0.15 × การกระจายผู้ถือ (100 − (ผู้ถือ 10 อันดับ% − 30) × 2.4)'],
     'method.limits': ['KNOWN LIMITATIONS', 'ข้อจำกัดที่ทราบ'],
-    'method.limitsP': ['Top-holder wallets are not entity-clustered. Unlock schedules rely on public vesting contracts and can change. Funding is a single-venue snapshot. Historical price series in fallback mode are a deterministic model calibrated to public market history, not a substitute for an exchange archive.', 'กระเป๋าผู้ถือรายใหญ่ยังไม่ได้จัดกลุ่มตามนิติบุคคล ตารางปลดล็อกอ้างอิงสัญญา vesting สาธารณะและอาจเปลี่ยนได้ Funding เป็นข้อมูลจากตลาดเดียว ราคาย้อนหลังในโหมดสำรองเป็นแบบจำลองที่ปรับเทียบกับประวัติตลาดสาธารณะ ไม่ใช่ข้อมูลแทนคลังตลาด'],
+    'method.limitsP': ['Top-holder wallets are not entity-clustered. Unlock schedules are modelled from public vesting shapes unless the DefiLlama emissions feed is configured — the LIVE/MODELLED badge on the unlock card says which one you are looking at, and modelled dates are illustrative. Funding is a single-venue snapshot. Historical price series in fallback mode are a deterministic model calibrated to public market history, not a substitute for an exchange archive.', 'กระเป๋าผู้ถือรายใหญ่ยังไม่ได้จัดกลุ่มตามนิติบุคคล ตารางปลดล็อกเป็นแบบจำลองจากรูปร่าง vesting สาธารณะ เว้นแต่จะตั้งค่าฟีด emissions ของ DefiLlama — ป้าย LIVE/MODELLED บนการ์ดปลดล็อกจะบอกว่ากำลังดูข้อมูลแบบไหน และวันที่จากแบบจำลองเป็นเพียงภาพประกอบ Funding เป็นข้อมูลจากตลาดเดียว ราคาย้อนหลังในโหมดสำรองเป็นแบบจำลองที่ปรับเทียบกับประวัติตลาดสาธารณะ ไม่ใช่ข้อมูลแทนคลังตลาด'],
     'method.disclaimer': ['DISCLAIMER', 'ข้อจำกัดความรับผิด'],
     'method.disclaimerP': ['For informational and analytical purposes only. Not financial advice. Past cycle behaviour does not guarantee future returns.', 'เพื่อการศึกษาและวิเคราะห์เท่านั้น ไม่ใช่คำแนะนำทางการเงิน พฤติกรรมรอบในอดีตไม่รับประกันผลตอบแทนในอนาคต']
   };
