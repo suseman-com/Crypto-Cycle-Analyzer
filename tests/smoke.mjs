@@ -433,12 +433,19 @@ check('unlocks: live token amounts convert to USD at the current price',
   Math.abs(liveEvents[0].usd - 92600000 * UN.get('ARB').price) < 1);
 check('unlocks: the risk model reads the live next event',
   MU.riskOf(UN.get('ARB'), 'moderate').daysTo === 20804 - MU.AS_OF);
-check('unlocks: the badge flips to LIVE', /LIVE/.test(unlockBadge() || ''), unlockBadge());
+check('unlocks: the badge reflects the selected assets (LIVE when all are sourced)',
+  /LIVE|MIXED/.test(unlockBadge() || '') && UL.src('ARB') === 'provider',
+  (unlockBadge() || '') + ' · ARB src=' + UL.src('ARB'));
 window.APP.openDrawer();
 const srcTable = (doc.querySelector('.src-table') || {}).textContent || '';
 check('unlocks: the transparency drawer names the unlock provider',
   /DefiLlama/.test(srcTable) && /Unlock/i.test(srcTable),
   srcTable.replace(/\s+/g, ' ').slice(0, 80));
+check('unlocks: the badge is scoped to the assets on screen',
+  UL.label(['ARB']).mode === 'live' &&
+  UL.label(['ARB', 'ETH']).mode === 'mixed' &&
+  UL.label(['ETH']).mode === 'model',
+  [UL.label(['ARB']).text, UL.label(['ARB', 'ETH']).text, UL.label(['ETH']).text].join(' | '));
 doc.getElementById('drawerClose').click();
 UL._apply(null);           /* back to modelled for anything downstream */
 MU.resetUnlocks();
@@ -462,8 +469,9 @@ MU.resetUnlocks();
 window.APP.render();
 const curatedLabel = unlockBadge();
 check('unlocks: a curated overlay is used but never called live',
-  MU.unlocks(UN.get('ARB'))[0].day === 20890 && /CURATED/.test(curatedLabel || '') && !/LIVE/.test(curatedLabel || ''),
-  curatedLabel);
+  MU.unlocks(UN.get('ARB'))[0].day === 20890 &&
+  UL.label(['ARB']).mode === 'curated' && !/LIVE|CURATED/.test(curatedLabel || 'LIVE'),
+  curatedLabel + ' · ' + UL.label(['ARB']).text);
 check('unlocks: curated events carry their provenance',
   MU.unlocks(UN.get('ARB'))[0].src === 'curated');
 window.APP.openDrawer();
@@ -477,6 +485,33 @@ window.APP.remove('ARB');
 window.APP.render();
 check('unlocks: the feed reports its own label for any surface to reuse',
   typeof window.UNLOCKS.label === 'function' && window.UNLOCKS.label().mode === 'model');
+
+// ---- `none` entries: sourced statement that an asset has no vesting at all
+// ETH carries a "low" unlock profile, so it has modelled events by default.
+window.APP.add('ETH');
+const ethModelled = MU.unlocks(UN.get('ETH')).length;
+check('unlocks: ETH has modelled events before the overlay', ethModelled > 0, ethModelled + ' events');
+UL._apply({
+  mode: 'curated',
+  generatedAt: '2026-12-02T00:00:00.000Z',
+  tokens: { ETH: { src: 'curated', none: true, events: [], source: 'ethereum.org' } },
+  resolved: [],
+  curated: ['ETH'],
+  missing: []
+});
+MU.resetUnlocks();
+window.APP.render();
+check('unlocks: a sourced "no vesting" asset drops the modelled schedule',
+  UL.src('ETH') === 'none' && MU.unlocks(UN.get('ETH')).length === 0);
+check('unlocks: no-vesting assets score zero unlock risk',
+  MU.riskOf(UN.get('ETH'), 'moderate').unlock === 0);
+check('unlocks: a no-vesting asset is labelled CURATED; a mixed selection is MIXED',
+  UL.label(['ETH']).mode === 'curated' && UL.label(['ETH', 'SOL']).mode === 'mixed',
+  UL.label(['ETH']).text + ' | ' + UL.label(['ETH', 'SOL']).text);
+UL._apply(null);
+MU.resetUnlocks();
+window.APP.remove('ETH');
+window.APP.render();
 
 console.log('\n--- console output captured ---');
 logs.slice(0, 8).forEach((l) => console.log('   ' + l));

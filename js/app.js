@@ -576,8 +576,8 @@
   var bootScreen = false;   /* ?view=screener asked for the screener at boot */
 
   /* ---------- unlock source badge ---------- */
-  function unlockSourceBadge() {
-    var lb = window.UNLOCKS && window.UNLOCKS.label ? window.UNLOCKS.label()
+  function unlockSourceBadge(syms) {
+    var lb = window.UNLOCKS && window.UNLOCKS.label ? window.UNLOCKS.label(syms)
       : { cls: 'is-model', text: t('unlock.src.model'), tip: t('unlock.src.modelTip') };
     return '<span class="src-state ' + lb.cls + '" title="' + attr(lb.tip) + '">' +
       '<i class="src-dot"></i>' + lb.text + '</span>';
@@ -1005,7 +1005,7 @@
     html += '<div class="card">' +
       cardHead('center.unlock.title', t('center.unlock.sub'),
         (ev12.length ? '<span class="tag amber">' + ev12.length + ' ' + t('unlock.events') + '</span>' : '<span class="tag green">' + t('unlock.none') + '</span>') +
-        unlockSourceBadge(), 'amber') +
+        unlockSourceBadge(list.map(function (tk) { return tk.sym; })), 'amber') +
       (ev12.length ? '<div class="chart-wrap">' + timelineSvg + '</div>' +
         '<div class="unlock-strip">' +
         usCell(t('unlock.next'), nextEv ? (nextEv.day - M.AS_OF) + t('c.d') : '—', nextEv ? nextEv.tok.sym + ' · ' + M.fmtDayMonth(nextEv.day) : '') +
@@ -1371,13 +1371,21 @@
           : priceMode === 'snapshot' ? t2('method.src.snapshot') : t2('method.src.model');
         var rows = [
           [t2('method.src.prices'), priceLabel, priceMode === 'live' ? 'ok' : 'warn'],
-          [t2('method.src.unlocks'),
-            inf.mode === 'live'
-              ? (inf.provider || t2('method.src.live')) + ' · ' + inf.count
-              : inf.mode === 'curated'
-                ? t2('method.src.curated') + ' · ' + inf.count
-                : t2('method.src.model'),
-            liveUnlock ? 'ok' : 'warn'],
+          [t2('method.src.unlocks'), (function () {
+            if (inf.mode === 'model') return t2('method.src.model');
+            var src = inf.sources || {};
+            var prov = 0, cur = 0, non = 0;
+            Object.keys(src).forEach(function (k) {
+              if (src[k] === 'provider') prov++;
+              else if (src[k] === 'none') non++;
+              else if (src[k] === 'curated') cur++;
+            });
+            var bits = [];
+            if (prov) bits.push((inf.provider || t2('method.src.live')) + ' · ' + prov);
+            if (cur) bits.push(t2('method.src.curated') + ' · ' + cur);
+            if (non) bits.push(t2('method.src.noVesting') + ' · ' + non);
+            return bits.length ? bits.join(' + ') : t2('method.src.model');
+          })(), liveUnlock ? 'ok' : 'warn'],
           [t2('method.src.history'), t2('method.src.model'), 'warn'],
           [t2('method.src.supply'), t2('method.src.snapshot'), 'dim']
         ];

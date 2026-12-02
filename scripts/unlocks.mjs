@@ -245,13 +245,17 @@ export function loadCurated(file, universe) {
   for (const tok of universe) {
     const entry = raw.tokens && raw.tokens[tok.sym];
     if (!entry) continue;
+    const source = entry.source || raw.source || 'curated';
+    /* `none: true` is a sourced statement that the asset has no vesting
+       schedule at all — not a gap to be filled by the model. */
+    if (entry.none) {
+      tokens[tok.sym] = { events: [], src: 'curated', none: true, source };
+      applied.push(tok.sym);
+      continue;
+    }
     const events = normalizeCurated(entry, { total: tok.total, circ: tok.circ, asOfDay: tok.asOfDay });
     if (!events.length) continue;
-    tokens[tok.sym] = {
-      events,
-      src: 'curated',
-      source: entry.source || raw.source || 'curated'
-    };
+    tokens[tok.sym] = { events, src: 'curated', source };
     applied.push(tok.sym);
   }
   return { file, tokens, applied };

@@ -98,6 +98,7 @@ if (unlockPath) {
         problems.push('data/unlocks.json claims sourced data but resolved nothing');
       }
       Object.entries(snap.tokens || {}).forEach(([sym, entry]) => {
+        if (entry.none) return;                    /* sourced: no vesting schedule */
         if (!entry.events || !entry.events.length) problems.push('unlock events missing for ' + sym);
         entry.events.forEach((e) => {
           if (typeof e.d !== 'number' || !isFinite(e.pct) || e.pct <= 0) {
