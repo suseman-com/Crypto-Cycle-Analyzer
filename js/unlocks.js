@@ -85,11 +85,19 @@
     return state;
   }
 
+  /* the build stamps <meta name="build"> — asking for a versioned URL means a
+     CDN or service worker can never hand back last deploy's snapshot */
+  function url() {
+    var meta = document.querySelector('meta[name="build"]');
+    var v = meta && meta.getAttribute('content');
+    return v ? URL_ + '?v=' + v : URL_;
+  }
+
   function load(cb) {
     if (loaded) { if (cb) cb(state); return Promise.resolve(state); }
     if (cb) listeners.push(cb);
     if (typeof fetch !== 'function') return Promise.resolve(apply(null));
-    return fetch(URL_, { cache: 'no-cache', headers: { accept: 'application/json' } })
+    return fetch(url(), { cache: 'no-cache', headers: { accept: 'application/json' } })
       .then(function (r) { return r.ok ? r.json() : null; })
       .then(apply)
       .catch(function () { return apply(null); });
