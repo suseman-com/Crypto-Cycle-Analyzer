@@ -253,12 +253,17 @@ export function normalizeCoinMarketCap(json, meta) {
     bucket.types[type] = (bucket.types[type] || 0) + amount;
     buckets.set(key, bucket);
   }
-  const rows = [...buckets.values()].map((b) => ({
-    d: b.d,
-    pct: null,
-    tokens: b.amount,
-    type: Object.entries(b.types).sort((x, y) => y[1] - x[1])[0][0]
-  }));
+  const horizon = (meta.asOfDay || 0) + 550;   /* ~18 months of calendar */
+  const rows = [...buckets.values()]
+    .filter((b) => b.d !== null && b.d <= horizon)
+    .sort((a, b) => a.d - b.d)
+    .slice(0, 24)
+    .map((b) => ({
+      d: b.d,
+      pct: null,
+      tokens: b.amount,
+      type: Object.entries(b.types).sort((x, y) => y[1] - x[1])[0][0]
+    }));
   return finalize(rows, meta);
 }
 
@@ -542,6 +547,14 @@ export async function generate(opts = {}) {
         try {
           const events = await fetchToken(providerId, ctx, tok, id);
           if (!events.length) { settled(tok); continue; }
+          /* a hand-sourced "this asset has no vesting" beats emission rows
+             that providers model as unlocks (block subsidies, staking
+             inflation). Never let a provider relabel a sourced absence. */
+          if (snap.tokens[tok.sym] && snap.tokens[tok.sym].none) {
+            snap.keptCurated = snap.keptCurated || [];
+            snap.keptCurated.push(tok.sym);
+            continue;
+          }
           snap.tokens[tok.sym] = { events, src: 'provider', id: String(id) };
           snap.resolved.push(tok.sym);
         } catch (e) {
