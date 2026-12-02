@@ -1586,3 +1586,5 @@ html[data-ui="mobile"] .scr-btn{display:none}
 .src-caption{font-size:9.4px;color:var(--txt-4);margin:2px 0 6px}
 .src-state.is-curated{color:#7dd3fc;border-color:rgba(125,211,252,.34);background:rgba(125,211,252,.08)}
 .src-state.is-curated .src-dot{background:#7dd3fc;box-shadow:0 0 0 3px rgba(125,211,252,.16)}
+.src-state.is-mixed{color:#c4b5fd;border-color:rgba(196,181,253,.34);background:rgba(196,181,253,.09)}
+.src-state.is-mixed .src-dot{background:#c4b5fd;box-shadow:0 0 0 3px rgba(196,181,253,.16)}

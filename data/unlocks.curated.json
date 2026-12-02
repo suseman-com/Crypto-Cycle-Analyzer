@@ -6,11 +6,75 @@
     "Assets listed here are labelled CURATED in the UI, never LIVE.",
     "",
     "Each event: date (YYYY-MM-DD), tokens (raw units) OR pct (% of total supply),",
-    "type = team | investor | ecosystem | foundation | airdrop. Past events older",
-    "than 30 days and anything beyond the first 60 remaining events are dropped.",
-    "Cite where the schedule came from in `source` — it is shown in the tooltip."
+    "type = team | investor | ecosystem | foundation | airdrop. Events older than",
+    "30 days and anything beyond the first 60 remaining ones are dropped.",
+    "",
+    "`none: true` is a sourced statement that the asset has no vesting / unlock",
+    "schedule at all (fair launch, ICO with no lockups, or pure issuance) — the",
+    "modelled schedule is then suppressed for it.",
+    "",
+    "Keep `source` honest and specific: it is shown in the badge tooltip, and every",
+    "asset without an entry keeps the modelled schedule and says so on its own badge."
   ],
   "schema": 1,
-  "source": "curated",
-  "tokens": {}
+  "source": "curated overlay",
+  "tokens": {
+    "ARB": {
+      "source": "docs.arbitrum.foundation/airdrop-eligibility-distribution — team 26.94% + investors 17.53% (4.447B ARB) released monthly on the 16th, 92.65M/instalment, final tranche 16 Mar 2027",
+      "events": [
+        { "date": "2026-12-16", "tokens": 92645833, "type": "team" },
+        { "date": "2027-01-16", "tokens": 92645833, "type": "team" },
+        { "date": "2027-02-16", "tokens": 92645833, "type": "team" },
+        { "date": "2027-03-16", "tokens": 92645833, "type": "team" }
+      ]
+    },
+    "BTC": {
+      "none": true,
+      "source": "Bitcoin — no vesting or cliff schedule; supply enters via proof-of-work block subsidy (bitcoin.org)"
+    },
+    "ETH": {
+      "none": true,
+      "source": "Ethereum — 2014 crowdsale had no lockups; supply enters via staking issuance (ethereum.org)"
+    },
+    "BNB": {
+      "none": true,
+      "source": "BNB — 2017 ICO with no vesting schedule; supply is reduced by quarterly burns, never unlocked in tranches (bnbchain.org)"
+    },
+    "ADA": {
+      "none": true,
+      "source": "Cardano — 2015-17 sale with no cliffed vesting; treasury inflow is protocol inflation, not scheduled unlocks (cardano.org)"
+    },
+    "DOGE": {
+      "none": true,
+      "source": "Dogecoin — no vesting schedule; fixed block emission (dogecoin.com)"
+    },
+    "LINK": {
+      "none": true,
+      "source": "Chainlink — 2017 sale with no published lockup calendar; node-operator and company allocations are spent at discretion (chain.link)"
+    },
+    "DOT": {
+      "none": true,
+      "source": "Polkadot — supply grows by protocol inflation and the 2021 redenomination; no cliffed vesting schedule (polkadot.com)"
+    },
+    "ATOM": {
+      "none": true,
+      "source": "Cosmos Hub — 2017 fundraiser with no cliffed vesting; supply grows by staking inflation (cosmos.network)"
+    },
+    "FET": {
+      "none": true,
+      "source": "Artificial Superintelligence Alliance (FET) — 2019 sale with no vesting schedule (fetch.ai)"
+    },
+    "PEPE": {
+      "none": true,
+      "source": "PEPE — stealth fair launch with no presale or vesting allocation (pepe.vip)"
+    },
+    "WIF": {
+      "none": true,
+      "source": "dogwifhat — fair launch with no presale, team vesting or unlock schedule"
+    },
+    "BONK": {
+      "none": true,
+      "source": "Bonk — 50% of supply airdropped to the Solana community at launch; no vesting schedule (bonkcoin.com)"
+    }
+  }
 }

@@ -32,6 +32,8 @@
     /* ---------- low-float screener ---------- */
     'unlock.src.live': ['LIVE · {p}', 'สด · {p}'],
     'unlock.src.curated': ['CURATED', 'ข้อมูลคัดกรองเอง'],
+    'unlock.src.mixed': ['MIXED', 'ผสม'],
+    'unlock.src.mixedTip': ['Mixed sources on screen — {p} from the API, {c} curated, {n} with no vesting schedule, {b} still modelled. Each event list is labelled individually.', 'หน้าจอนี้ใช้หลายแหล่ง — {p} จาก API, {c} จากไฟล์ที่กรอกเอง, {n} ไม่มีตาราง vesting, {b} ยังเป็นแบบจำลอง แต่ละรายการมีป้ายกำกับของตัวเอง'],
     'unlock.src.model': ['MODELLED', 'แบบจำลอง'],
     'unlock.src.providerGeneric': ['PROVIDER', 'ผู้ให้บริการ'],
     'unlock.src.liveTip': ['Unlock dates and sizes come from {p}, snapshotted at build time ({d}).', 'วันที่และขนาดการปลดล็อกมาจาก {p} สแนปช็อตตอน build ({d})'],
@@ -525,6 +527,7 @@
     'method.src.snapshot': ['PUBLIC SNAPSHOT', 'สแนปช็อตสาธารณะ'],
     'method.src.model': ['MODELLED', 'แบบจำลอง'],
     'method.src.curated': ['CURATED FILE', 'ไฟล์ที่กรอกเอง'],
+    'method.src.noVesting': ['NO VESTING', 'ไม่มีตาราง vesting'],
     'method.src.none': ['NOT CONFIGURED', 'ยังไม่ตั้งค่า'],
     'method.srcBadges': ['Providers named in the statement above — the SOURCE STATUS table below says which ones are actually live in this build.', 'ผู้ให้บริการตามข้อความด้านบน — ตารางสถานะแหล่งข้อมูลด้านล่างบอกว่าอันไหนเป็นข้อมูลสดจริงใน build นี้'],
     'method.src.snapNote': ['Unlock snapshot captured {d} (UTC) at build time.', 'สแนปช็อตการปลดล็อกบันทึกเมื่อ {d} (UTC) ตอน build'],

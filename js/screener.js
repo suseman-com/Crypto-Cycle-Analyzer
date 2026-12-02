@@ -443,7 +443,7 @@
       '</div>' +
       '<div class="scr-det-grid">' +
         panel(t('scr.det.perf'), perfPanel(r)) +
-        panel(t('scr.det.unlock'), unlockPanel(r), unlockBadge()) +
+        panel(t('scr.det.unlock'), unlockPanel(r), unlockBadge([r.sym])) +
         panel(t('scr.det.price'), pricePanel(r)) +
         panel(t('scr.det.fund'), fundPanel(r)) +
       '</div>' +
@@ -453,8 +453,8 @@
     return '<section class="scr-panel"><h4>' + esc(title) + (extra || '') + '</h4>' + body + '</section>';
   }
 
-  function unlockBadge() {
-    var lb = window.UNLOCKS && window.UNLOCKS.label ? window.UNLOCKS.label()
+  function unlockBadge(syms) {
+    var lb = window.UNLOCKS && window.UNLOCKS.label ? window.UNLOCKS.label(syms)
       : { cls: 'is-model', text: t('unlock.src.model'), tip: t('unlock.src.modelTip') };
     return '<span class="src-state mini ' + lb.cls + '" title="' + esc(lb.tip) + '">' +
       '<i class="src-dot"></i>' + esc(lb.text) + '</span>';

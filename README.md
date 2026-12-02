@@ -174,8 +174,10 @@ The unlock calendar is the one dataset no free public API serves, so it is expli
 | State | Badge | Where the dates come from |
 | --- | --- | --- |
 | **live** | green `LIVE · <provider>` | a provider answered during the build (`data/unlocks.json`) |
-| **curated** | cyan `CURATED` | `data/unlocks.curated.json` — real dates entered by hand, with a `source` per asset |
+| **curated** | cyan `CURATED` | `data/unlocks.curated.json` — real dates (or a sourced "no vesting") entered by hand, with a `source` per asset |
 | **model** | amber `MODELLED` | `buildUnlocks()` in `js/model.js` — a deterministic schedule calibrated to public vesting shapes, not published dates |
+
+Labels are **scoped to the assets on screen**: pick only sourced assets and the badge is `LIVE`/`CURATED`; mix a sourced asset with a modelled one and it reads `MIXED`, with the counts in the tooltip. Each event list is labelled individually, so a half-filled overlay can never pass itself off as fully sourced.
 
 #### Providers
 
@@ -188,6 +190,15 @@ The unlock calendar is the one dataset no free public API serves, so it is expli
 | **DefiLlama** | `LLAMA_API_KEY` | `GET /api/emission/{slug}` | API plan |
 
 Selection is automatic — the first key present wins in that order — and `UNLOCK_PROVIDER=tokenomist|cryptorank|llama|none` pins it. The key never reaches the browser: the build only ships the normalised snapshot.
+
+What the overlay currently covers (13 of 30 assets, `source` recorded per asset):
+
+| Assets | Entry | Why |
+| --- | --- | --- |
+| ARB | 4 monthly tranches, 92.65M ARB each, 16 Dec 2026 → 16 Mar 2027 | Arbitrum Foundation distribution: team 26.94 % + investors 17.53 % (4.447B ARB) released monthly on the 16th, final tranche Mar 2027 |
+| BTC, ETH, BNB, ADA, DOGE, LINK, DOT, ATOM, FET, PEPE, WIF, BONK | `none: true` | no vesting/cliff schedule exists — fair launch, ICO without lockups, or pure issuance. The modelled schedule (and its fake unlock risk) is suppressed |
+
+Everything else stays **MODELLED** on its own badge — a per-event amount has to be published by the project, not inferred, before it goes in this file.
 
 How the pieces fit:
 
@@ -231,8 +242,8 @@ scripts/unlocks.mjs build-time provider fetch (Tokenomist · CryptoRank · DefiL
 data/unlocks.curated.json  hand-maintained real unlock dates (no subscription needed)
 data/unlocks.json   generated per build (dist only) — normalised unlock snapshot
 js/app.js           state, rendering, event delegation, column rails, drawer
-tests/smoke.mjs     jsdom smoke test: boot, 139 render/interaction/snapshot/layout/mobile/PWA/screener/unlock assertions
-tests/unlocks.mjs   normaliser unit test: provider payload shapes, junk rejection, live/modelled switch
+tests/smoke.mjs     jsdom smoke test: boot, 148 render/interaction/snapshot/layout/mobile/PWA/screener/unlock assertions
+tests/unlocks.mjs   normaliser unit test: three provider payload shapes, curated overlay, `none` entries, precedence, junk rejection
 tests/visual.mjs    optional puppeteer screenshot harness (needs a local chromium + a static
                     server; set PORT=8080 to reuse the preview server instead of :8765)
 scripts/build.mjs   assembles the deployable static bundle into dist/

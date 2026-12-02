@@ -149,6 +149,21 @@ const cr = await generate({ out: path.join(dir, 'cr.json'), universe, env: { UNL
 ok('cryptorank fixtures → mode live', cr.mode === 'live' && cr.provider === 'CryptoRank');
 ok('cryptorank resolves the numeric coin id', cr.tokens.ARB.id === '3148');
 
+/* `none: true` — a sourced statement that there is no vesting schedule */
+const noneFile = path.join(dir, 'none-curated.json');
+fs.writeFileSync(noneFile, JSON.stringify({
+  schema: 1, tokens: {
+    BTC: { none: true, source: 'bitcoin.org' },
+    ARB: { source: 'docs', events: [{ date: '2027-04-01', pct: 0.4, type: 'team' }] }
+  }
+}));
+const noneSnap = await generate({ out: path.join(dir, 'none-out.json'), universe, env: {}, curated: noneFile });
+ok('curated `none` suppresses the modelled schedule',
+  noneSnap.tokens.BTC.none === true && noneSnap.tokens.BTC.events.length === 0);
+ok('curated `none` assets still count as sourced', noneSnap.mode === 'curated' && noneSnap.curated.includes('BTC'));
+ok('curated events and `none` entries coexist',
+  noneSnap.tokens.ARB.events.length === 1 && noneSnap.tokens.BTC.none === true);
+
 const loader = loadCurated(curatedFile, universe);
 ok('loadCurated reads the overlay without a provider', loader.applied.length === 2 && !!loader.tokens.ARB.source);
 
