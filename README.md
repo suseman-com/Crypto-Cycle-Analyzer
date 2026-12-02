@@ -210,6 +210,14 @@ What the overlay currently covers (13 of 30 assets, `source` recorded per asset)
 | ARB | 4 monthly tranches, 92.65M ARB each, 16 Dec 2026 → 16 Mar 2027 | Arbitrum Foundation distribution: team 26.94 % + investors 17.53 % (4.447B ARB) released monthly on the 16th, final tranche Mar 2027 |
 | BTC, ETH, BNB, ADA, DOGE, LINK, DOT, ATOM, FET, PEPE, WIF, BONK | `none: true` | no vesting/cliff schedule exists — fair launch, ICO without lockups, or pure issuance. The modelled schedule (and its fake unlock risk) is suppressed |
 
+What a build actually ships today (no secrets configured, daily refresh):
+
+| State | Assets |
+| --- | --- |
+| `LIVE · CoinMarketCap` | ARB, SOL, AVAX, APT, SUI, SEI, RENDER, TIA, ENA, PYTH, JTO, WLD — real dates, sizes and vesting types |
+| `CURATED` — sourced "no vesting" | BTC, ETH, BNB, ADA, LINK, ATOM, FET, PEPE, WIF, BONK, plus **DOGE and DOT**, whose provider rows are block subsidy / staking inflation and are therefore suppressed (`keptCurated` in the snapshot) |
+| No source anywhere yet | XRP, NEAR, OP, INJ, JUP, POL → they keep the modelled schedule and its `MODELLED` badge |
+
 Everything else stays **MODELLED** on its own badge — a per-event amount has to be published by the project, not inferred, before it goes in this file.
 
 How the pieces fit:
