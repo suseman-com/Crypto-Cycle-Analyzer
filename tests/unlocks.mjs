@@ -6,7 +6,7 @@
    fixture, the way the build consumes it.
    ============================================================ */
 import {
-  normalizeEmission, normalizeTokenomist, normalizeCryptoRank, normalizeCurated,
+  normalizeEmission, normalizeTokenomist, normalizeCryptoRank, normalizeCoinMarketCap, normalizeCurated,
   loadCurated, pickProvider, generate, PROVIDERS
 } from '../scripts/unlocks.mjs';
 import fs from 'node:fs';
@@ -24,14 +24,17 @@ const DAY = 86400000;
 const dayOf = (iso) => Math.floor(Date.parse(iso) / DAY);
 
 /* ------------------------------------------------------------ providers */
-ok('registry exposes the three providers', ['tokenomist', 'cryptorank', 'llama'].every((k) => PROVIDERS[k]));
+ok('registry exposes the four providers',
+  ['tokenomist', 'cryptorank', 'coinmarketcap', 'llama'].every((k) => PROVIDERS[k]));
 ok('tokenomist is preferred when every key is present',
   pickProvider({ TOKENOMIST_API_KEY: 'a', CRYPTORANK_API_KEY: 'b', LLAMA_API_KEY: 'c' }) === 'tokenomist');
 ok('cryptorank wins when it is the only provider key', pickProvider({ CRYPTORANK_API_KEY: 'b' }) === 'cryptorank');
-ok('no key → no provider', pickProvider({}) === null);
+ok('no key → the keyless CoinMarketCap public endpoint is used', pickProvider({}) === 'coinmarketcap');
+ok('a provider key beats the keyless endpoint', pickProvider({ LLAMA_API_KEY: 'x' }) === 'llama');
 ok('UNLOCK_PROVIDER overrides auto-detection',
   pickProvider({ UNLOCK_PROVIDER: 'llama', TOKENOMIST_API_KEY: 'a' }) === 'llama');
 ok('UNLOCK_PROVIDER=none disables the feed', pickProvider({ UNLOCK_PROVIDER: 'none', LLAMA_API_KEY: 'a' }) === null);
+ok('coinmarketcap can be pinned explicitly', pickProvider({ UNLOCK_PROVIDER: 'coinmarketcap', TOKENOMIST_API_KEY: 'a' }) === 'coinmarketcap');
 
 /* ------------------------------------------------------------ defillama */
 const documented = {
@@ -89,6 +92,28 @@ ok('cryptorank: string token amounts parsed', c[0].tokens === 12500000);
 ok('cryptorank: "Private Sale Investors" → investor', c[0].type === 'investor');
 ok('cryptorank: "Team" → team', c[1].type === 'team');
 
+/* ------------------------------------------------------------ coinmarketcap */
+const cmcPayload = {
+  data: {
+    tokenEvent: [
+      { amount: 92645833, time: '2026-12-16T13:00:00.000Z', percentage: 0.93,
+        allocations: [{ allocationName: 'Investors', amount: 52645833, vestingType: 'cliff' },
+          { allocationName: 'Team and Advisors', amount: 40000000, vestingType: 'cliff' }] },
+      { amount: 478781.65, time: '2027-01-02T19:36:00.000Z', percentage: 0,
+        allocations: [{ allocationName: 'DAOs in Arbitrum ecosystem', amount: 478781.65, vestingType: 'linear' }] },
+      { amount: 478781.65, time: '2027-01-03T19:36:00.000Z', percentage: 0,
+        allocations: [{ allocationName: 'DAOs in Arbitrum ecosystem', amount: 478781.65, vestingType: 'linear' }] }
+    ]
+  }
+};
+const cmc = normalizeCoinMarketCap(cmcPayload, meta);
+ok('coinmarketcap: reads the public tokenEvent feed', cmc.length === 2, cmc.length + ' buckets');
+ok('coinmarketcap: cliff keeps its own month', cmc[0].d === dayOf('2026-12-16T13:00:00Z') && cmc[0].tokens === 92645833);
+ok('coinmarketcap: percent derived from total supply', Math.abs(cmc[0].pct - 0.926) < 1e-9, String(cmc[0].pct));
+ok('coinmarketcap: daily linear events roll up per month',
+  cmc[1].tokens === 957563 && cmc[1].type === 'ecosystem', JSON.stringify(cmc[1]));
+ok('coinmarketcap: allocations name the event type', cmc[0].type === 'investor');
+
 /* ------------------------------------------------------------ curated */
 const curated = normalizeCurated({ source: 'project docs', events: [
   { date: '2027-02-01', pct: 1.2, type: 'airdrop' },
@@ -115,6 +140,10 @@ fs.writeFileSync(path.join(fx, 'currencies-map.json'), JSON.stringify({
   data: [{ id: 3148, symbol: 'ARB', slug: 'arbitrum' }]
 }));
 fs.writeFileSync(path.join(fx, 'cryptorank__3148.json'), JSON.stringify(cryptorank));
+fs.writeFileSync(path.join(fx, 'cmc__listing-1.json'), JSON.stringify({
+  data: { totalCount: '2', tokenUnlockList: [{ cryptoId: 11841, symbol: 'ARB' }] }
+}));
+fs.writeFileSync(path.join(fx, 'cmc__events-11841.json'), JSON.stringify(cmcPayload));
 
 const curatedFile = path.join(dir, 'curated.json');
 fs.writeFileSync(curatedFile, JSON.stringify({
@@ -130,7 +159,7 @@ const universe = [
   { sym: 'BTC', total: 19.86e6, circ: 19.86e6, asOfDay: meta.asOfDay }
 ];
 
-const curatedOnly = await generate({ out: path.join(dir, 'curated-only.json'), universe, env: {}, curated: curatedFile });
+const curatedOnly = await generate({ out: path.join(dir, 'curated-only.json'), universe, env: { UNLOCK_PROVIDER: 'none' }, curated: curatedFile });
 ok('curated only → mode curated', curatedOnly.mode === 'curated', curatedOnly.mode);
 ok('curated only → assets listed as curated', curatedOnly.curated.join(',') === 'ARB,FET');
 ok('curated only → nothing claims provider data', curatedOnly.resolved.length === 0);
@@ -145,6 +174,11 @@ ok('tokenomist fixtures → mode live', tm.mode === 'live' && tm.provider === 'T
 ok('tokenomist wins over the curated entry for the same asset', tm.tokens.ARB.src === 'provider');
 ok('tokenomist leaves untouched curated assets in place', tm.tokens.FET.src === 'curated' && tm.curated.includes('FET'));
 
+const cm = await generate({ out: path.join(dir, 'cmc.json'), universe, env: { UNLOCK_PROVIDER: 'coinmarketcap', UNLOCK_FIXTURES: fx }, curated: curatedFile });
+ok('coinmarketcap fixtures → mode live', cm.mode === 'live' && cm.provider === 'CoinMarketCap');
+ok('coinmarketcap resolves the numeric crypto id', cm.tokens.ARB.id === '11841');
+ok('coinmarketcap beats a curated entry for the same asset', cm.tokens.ARB.src === 'provider');
+
 const cr = await generate({ out: path.join(dir, 'cr.json'), universe, env: { UNLOCK_PROVIDER: 'cryptorank', UNLOCK_FIXTURES: fx }, curated: curatedFile });
 ok('cryptorank fixtures → mode live', cr.mode === 'live' && cr.provider === 'CryptoRank');
 ok('cryptorank resolves the numeric coin id', cr.tokens.ARB.id === '3148');
@@ -157,7 +191,7 @@ fs.writeFileSync(noneFile, JSON.stringify({
     ARB: { source: 'docs', events: [{ date: '2027-04-01', pct: 0.4, type: 'team' }] }
   }
 }));
-const noneSnap = await generate({ out: path.join(dir, 'none-out.json'), universe, env: {}, curated: noneFile });
+const noneSnap = await generate({ out: path.join(dir, 'none-out.json'), universe, env: { UNLOCK_PROVIDER: 'none' }, curated: noneFile });
 ok('curated `none` suppresses the modelled schedule',
   noneSnap.tokens.BTC.none === true && noneSnap.tokens.BTC.events.length === 0);
 ok('curated `none` assets still count as sourced', noneSnap.mode === 'curated' && noneSnap.curated.includes('BTC'));
