@@ -200,7 +200,7 @@ Being honest about the trade-off:
 
 - It is a **public web endpoint, not a documented API** — CoinMarketCap can change the schema, rate-limit, or block it at any time. The build treats any failure as "no data" and falls back to curated → modelled, it never guesses.
 - Requests are bounded: 3 at a time, 20 s per call, `UNLOCK_BUDGET_MS` (default 90 s) for the whole provider run, so a slow feed can never stall a deploy.
-- Events arrive **daily**, so linear emissions are rolled up per calendar month before they reach the snapshot; cliffs keep their exact day.
+- Events arrive **daily**, so linear emissions are rolled up per calendar month (max 24 months within an ~18-month horizon) before they reach the snapshot; cliffs keep their exact day.
 - Attribution: the badge reads `LIVE · CoinMarketCap` and the tooltip names the source. If you ship commercially, read their terms first — the paid Basic API does *not* include unlocks, which is why the free web feed is the only keyless option.
 
 What the overlay currently covers (13 of 30 assets, `source` recorded per asset):
@@ -215,7 +215,7 @@ Everything else stays **MODELLED** on its own badge — a per-event amount has t
 How the pieces fit:
 
 1. **curated overlay first** — `data/unlocks.curated.json` is merged before anything else, so real dates can be published with no subscription at all. Schema is in the file; each asset carries a `source` that the UI shows in the badge tooltip.
-2. **provider second** — provider events override the overlay for the same asset; the snapshot records `src: "provider" | "curated"` per asset, so the label can never drift.
+2. **provider second** — provider events override the overlay for the same asset, with one exception: a curated `none: true` (a sourced statement that no vesting schedule exists) outranks provider rows, because vendors model block subsidies and staking inflation as "unlocks". The snapshot records `src: "provider" | "curated"` per asset and lists the suppressed symbols in `keptCurated`, so the label can never drift.
 3. **model last** — assets with neither keep the modelled schedule.
 4. `js/unlocks.js` loads the snapshot once and `js/model.js` prefers it, so the timeline, the 12-month overhang, the unlock risk component and the screener switch together.
 5. `.github/workflows/deploy.yml` refreshes daily at 06:17 UTC, runs `tests/unlocks.mjs` before shipping and fails the build on a malformed snapshot.

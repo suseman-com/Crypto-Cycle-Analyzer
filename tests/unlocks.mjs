@@ -113,6 +113,12 @@ ok('coinmarketcap: percent derived from total supply', Math.abs(cmc[0].pct - 0.9
 ok('coinmarketcap: daily linear events roll up per month',
   cmc[1].tokens === 957563 && cmc[1].type === 'ecosystem', JSON.stringify(cmc[1]));
 ok('coinmarketcap: allocations name the event type', cmc[0].type === 'investor');
+const cmcFar = normalizeCoinMarketCap({ tokenEvent: [
+  { amount: 1000, time: '2027-01-15T00:00:00.000Z', allocations: [{ allocationName: 'Team', amount: 1000 }] },
+  { amount: 1000, time: '2031-01-15T00:00:00.000Z', allocations: [{ allocationName: 'Team', amount: 1000 }] }
+] }, meta);
+ok('coinmarketcap: events beyond the 18-month horizon are dropped',
+  cmcFar.length === 1 && cmcFar[0].d < dayOf('2028-01-01T00:00:00Z'), cmcFar.length + ' kept');
 
 /* ------------------------------------------------------------ curated */
 const curated = normalizeCurated({ source: 'project docs', events: [
@@ -141,7 +147,7 @@ fs.writeFileSync(path.join(fx, 'currencies-map.json'), JSON.stringify({
 }));
 fs.writeFileSync(path.join(fx, 'cryptorank__3148.json'), JSON.stringify(cryptorank));
 fs.writeFileSync(path.join(fx, 'cmc__listing-1.json'), JSON.stringify({
-  data: { totalCount: '2', tokenUnlockList: [{ cryptoId: 11841, symbol: 'ARB' }] }
+  data: { totalCount: '2', tokenUnlockList: [{ cryptoId: 11841, symbol: 'ARB' }, { cryptoId: 74, symbol: 'DOGE' }] }
 }));
 fs.writeFileSync(path.join(fx, 'cmc__events-11841.json'), JSON.stringify(cmcPayload));
 
@@ -178,6 +184,22 @@ const cm = await generate({ out: path.join(dir, 'cmc.json'), universe, env: { UN
 ok('coinmarketcap fixtures → mode live', cm.mode === 'live' && cm.provider === 'CoinMarketCap');
 ok('coinmarketcap resolves the numeric crypto id', cm.tokens.ARB.id === '11841');
 ok('coinmarketcap beats a curated entry for the same asset', cm.tokens.ARB.src === 'provider');
+
+const cmcNoneFile = path.join(dir, 'cmc-none.json');
+fs.writeFileSync(cmcNoneFile, JSON.stringify({
+  schema: 1, source: 'test', tokens: { DOGE: { none: true, source: 'no vesting — block subsidy (dogecoin.com)' } }
+}));
+fs.writeFileSync(path.join(fx, 'cmc__events-74.json'), JSON.stringify({
+  data: { totalCount: 1, tokenEvent: [{ amount: 1367118444, time: '2026-11-30T00:00:00.000Z',
+    allocations: [{ allocationName: 'Block reward', amount: 1367118444 }] }] }
+}));
+const universeDoge = [{ sym: 'DOGE', total: 145e9, circ: 145e9, asOfDay: meta.asOfDay }];
+const sm = await generate({ out: path.join(dir, 'cmc-none-out.json'), universe: universeDoge,
+  env: { UNLOCK_PROVIDER: 'coinmarketcap', UNLOCK_FIXTURES: fx }, curated: cmcNoneFile });
+ok('a sourced `none` outranks provider emission rows',
+  sm.tokens.DOGE && sm.tokens.DOGE.src === 'curated' && sm.tokens.DOGE.none === true,
+  JSON.stringify(sm.tokens.DOGE && sm.tokens.DOGE.src));
+ok('the suppressed asset is reported', (sm.keptCurated || []).includes('DOGE'));
 
 const cr = await generate({ out: path.join(dir, 'cr.json'), universe, env: { UNLOCK_PROVIDER: 'cryptorank', UNLOCK_FIXTURES: fx }, curated: curatedFile });
 ok('cryptorank fixtures → mode live', cr.mode === 'live' && cr.provider === 'CryptoRank');
