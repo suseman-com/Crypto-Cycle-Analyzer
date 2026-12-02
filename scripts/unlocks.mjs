@@ -347,6 +347,9 @@ function makeCtx({ providerId, env, fixtures }) {
       if (json && json.status === false) {
         throw new Error(new URL(url).pathname + ' → ' + (json.errorMessage || 'provider error'));
       }
+      if (json && json.status && json.status.error_code && String(json.status.error_code) !== '0') {
+        throw new Error(new URL(url).pathname + ' → ' + (json.status.error_message || 'provider error'));
+      }
       return json;
     }
   };
@@ -354,6 +357,7 @@ function makeCtx({ providerId, env, fixtures }) {
 
 async function idsFor(providerId, ctx, universe) {
   const map = {};
+  const fixtures = ctx.fixtures;
   try {
     if (providerId === 'tokenomist') {
       const list = await ctx.get(ctx.base + '/v5/token/list', ['token-list', 'tokenomist__token-list']);
@@ -361,21 +365,66 @@ async function idsFor(providerId, ctx, universe) {
       for (const r of rows) if (r && r.symbol && r.id) map[String(r.symbol).toUpperCase()] = r.id;
     } else if (providerId === 'coinmarketcap') {
       const want = new Set(universe.map((t) => t.sym));
-      for (let page = 1; page <= 8; page++) {
-        const j = await ctx.get(
-          ctx.base + '/token-unlock/listing?start=' + page + '&limit=200' +
-          '&sort=next_unlocked_date&direction=asc&enableSmallUnlocks=true',
-          ['cmc__listing-' + page, 'cmc__listing']
-        );
-        const rows = (j && j.data && j.data.tokenUnlockList) || [];
+      const useFixtures = !!fixtures;
+
+      /* 1 — symbol → cryptoId from the public map (ranked, so a couple of
+         pages cover the whole universe regardless of unlock-table order) */
+      for (let page = 1; page <= 3 && !useFixtures; page++) {
+        let j;
+        try {
+          j = await ctx.get(
+            ctx.base + '/map/all?listing_status=active&start=' + page + '&limit=500',
+            ['cmc__map-' + page, 'cmc__map']
+          );
+        } catch (e) {
+          if (page === 1) throw e;
+          break;
+        }
+        const rows = (j && j.data && j.data.cryptoCurrencyMap) || [];
+        if (!rows.length) break;
         for (const r of rows) {
           if (r && r.symbol && !map[String(r.symbol).toUpperCase()]) {
-            map[String(r.symbol).toUpperCase()] = r.cryptoId;
+            map[String(r.symbol).toUpperCase()] = r.id;
           }
         }
-        const total = Number(j && j.data && j.data.totalCount) || 0;
-        if (!rows.length || page * 200 >= total) break;
+        if (universe.every((t) => map[t.sym])) break;
+        if (rows.length < 500) break;
       }
+
+      /* 2 — anything the map missed: walk the unlock table itself */
+      let listingPages = 0, listingRows = 0, listingTotal = 0;
+      if (!universe.every((t) => map[t.sym])) {
+        const LIMIT = 100;
+        for (let page = 1; page <= 14; page++) {
+          let j;
+          try {
+            j = await ctx.get(
+              ctx.base + '/token-unlock/listing?start=' + page + '&limit=' + LIMIT +
+              '&enableSmallUnlocks=true',
+              ['cmc__listing-' + page, 'cmc__listing']
+            );
+          } catch (e) {
+            if (!listingPages) { ctx.listError = String(e.message || e); }
+            break;
+          }
+          const rows = (j && j.data && j.data.tokenUnlockList) || [];
+          if (!rows.length) break;
+          listingPages += 1;
+          listingRows += rows.length;
+          listingTotal = Number(j && j.data && j.data.totalCount) || listingTotal;
+          for (const r of rows) {
+            if (r && r.symbol && !map[String(r.symbol).toUpperCase()]) {
+              map[String(r.symbol).toUpperCase()] = r.cryptoId;
+            }
+          }
+          if (universe.every((t) => map[t.sym])) break;
+          if (listingTotal && page * LIMIT >= listingTotal) break;
+        }
+      }
+      ctx.diag = {
+        symbolsFound: universe.filter((t) => map[t.sym]).length + '/' + want.size,
+        listingPages, listingRows, listingTotal
+      };
       if (Object.keys(map).length) ctx.listError = null;
     } else if (providerId === 'cryptorank') {
       const j = await ctx.get(ctx.base + '/v3/currencies/map', ['currencies-map', 'cryptorank__currencies-map']);
@@ -406,13 +455,13 @@ async function fetchToken(providerId, ctx, tok, id) {
     for (let page = 1; page <= 4; page++) {
       const j = await ctx.get(
         ctx.base + '/token-unlock/event?type=upcoming&cryptoId=' + id +
-        '&page=' + page + '&limit=200&enableSmallUnlocks=true',
+        '&start=' + page + '&limit=100&enableSmallUnlocks=true',
         page === 1 ? ['cmc__events-' + id, 'cmc__events', tok.sym] : ['cmc__events-' + id + '-' + page]
       );
       const batch = (j && j.data && j.data.tokenEvent) || [];
       events.push(...batch);
       const total = Number(j && j.data && j.data.totalCount) || 0;
-      if (!batch.length || page * 200 >= total) break;
+      if (!batch.length || page * 100 >= total) break;
     }
     return normalizeCoinMarketCap({ tokenEvent: events }, meta);
   }
@@ -504,6 +553,7 @@ export async function generate(opts = {}) {
     await Promise.all([worker(), worker(), worker()]);
     if (snap.budgetHit) snap.lastError = snap.lastError || 'time budget exhausted';
     if (ctx.listError) snap.listError = ctx.listError;
+    if (ctx.diag) snap.diag = ctx.diag;
   }
 
   /* 3 — state */
