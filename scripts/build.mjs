@@ -83,9 +83,12 @@ copied.push({ rel: 'data/unlocks.json', size: fs.statSync(path.join(DIST, 'data'
 console.log('  unlocks           ' + (unlockSnapshot.mode === 'live'
   ? 'LIVE · ' + unlockSnapshot.provider + ' (' + unlockSnapshot.resolved.length + ' assets)'
   : unlockSnapshot.mode === 'curated'
-    ? 'CURATED (' + unlockSnapshot.curated.length + ' assets)'
+    ? 'CURATED (' + unlockSnapshot.curated.length + ' assets)' +
+      (unlockSnapshot.providerId && !unlockSnapshot.resolved.length
+        ? ' · ' + unlockSnapshot.providerId + ' returned nothing (' + (unlockSnapshot.lastError || unlockSnapshot.listError || 'no data') + ')'
+        : '')
     : 'MODELLED · ' + (unlockSnapshot.reason || 'no feed') +
-      ' — set TOKENOMIST_API_KEY / CRYPTORANK_API_KEY / LLAMA_API_KEY, or fill data/unlocks.curated.json'));
+      ' — coinmarketcap needs no key; set TOKENOMIST_API_KEY / CRYPTORANK_API_KEY for paid feeds'));
 
 /* ---- content hash: assets are referenced as ?v=<hash> so a deploy can never
    be shadowed by a previously cached copy of app.js / styles.css ---- */

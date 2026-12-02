@@ -44,6 +44,15 @@ export const PROVIDERS = {
     auth: (key) => ({ 'X-Api-Key': key }),
     note: 'vesting events, Pro plan'
   },
+  coinmarketcap: {
+    label: 'CoinMarketCap',
+    keyEnv: null,                            /* keyless public web endpoint */
+    base: 'https://api.coinmarketcap.com/data-api/v3',
+    docs: 'https://coinmarketcap.com/token-unlocks/',
+    auth: () => ({}),
+    publicEndpoint: true,
+    note: 'public /token-unlocks data (no key, unofficial web endpoint)'
+  },
   llama: {
     label: 'DefiLlama Emissions',
     keyEnv: 'LLAMA_API_KEY',
@@ -54,7 +63,7 @@ export const PROVIDERS = {
   }
 };
 
-const PROVIDER_ORDER = ['tokenomist', 'cryptorank', 'llama'];
+const PROVIDER_ORDER = ['tokenomist', 'cryptorank', 'coinmarketcap', 'llama'];
 
 /* our ticker → provider token id / slug. A missing id, a 404 or an
    unsupported asset simply falls back to the modelled schedule. */
@@ -220,6 +229,39 @@ export function normalizeCryptoRank(json, meta) {
   return finalize(out, meta);
 }
 
+/* CoinMarketCap public token-unlock feed:
+   { data:{ tokenEvent:[{ time, amount, percentage,
+     allocations:[{ allocationName, amount, vestingType }] }] } }
+   The endpoint is daily-granular, so events are rolled up per calendar
+   month to keep the calendar readable and the payload small. */
+export function normalizeCoinMarketCap(json, meta) {
+  const events = (json && (json.tokenEvent || (json.data && json.data.tokenEvent))) || [];
+  const buckets = new Map();
+  for (const ev of events) {
+    if (!ev) continue;
+    const ts = Date.parse(ev.time);
+    if (!isFinite(ts)) continue;
+    const allocations = ev.allocations || [];
+    const amount = num(ev.amount) ?? allocations.reduce((a, x) => a + (num(x.amount) || 0), 0);
+    if (!amount || amount <= 0) continue;
+    const key = new Date(ts).toISOString().slice(0, 7);
+    const bucket = buckets.get(key) || { d: null, amount: 0, types: {} };
+    if (bucket.d === null) bucket.d = Math.floor(ts / 86400000);
+    bucket.amount += amount;
+    const top = allocations.slice().sort((a, b) => (num(b.amount) || 0) - (num(a.amount) || 0))[0];
+    const type = pickType(top && (top.allocationName || top.standardAllocationName)) || 'ecosystem';
+    bucket.types[type] = (bucket.types[type] || 0) + amount;
+    buckets.set(key, bucket);
+  }
+  const rows = [...buckets.values()].map((b) => ({
+    d: b.d,
+    pct: null,
+    tokens: b.amount,
+    type: Object.entries(b.types).sort((x, y) => y[1] - x[1])[0][0]
+  }));
+  return finalize(rows, meta);
+}
+
 /* ------------------------------------------------------------
    curated overlay — hand-maintained, no key required
    ------------------------------------------------------------ */
@@ -269,9 +311,12 @@ export function pickProvider(env = {}) {
   if (forced === 'none' || forced === 'off') return null;
   if (forced) return PROVIDERS[forced] ? forced : null;
   for (const id of PROVIDER_ORDER) {
-    if (env[PROVIDERS[id].keyEnv]) return id;
+    const spec = PROVIDERS[id];
+    if (spec.keyEnv && env[spec.keyEnv]) return id;
   }
-  return null;
+  /* no key anywhere: the keyless public endpoint is the default source,
+     unless the build opts out with UNLOCK_PROVIDER=none */
+  return PROVIDERS.coinmarketcap ? 'coinmarketcap' : null;
 }
 
 function makeCtx({ providerId, env, fixtures }) {
@@ -292,8 +337,11 @@ function makeCtx({ providerId, env, fixtures }) {
         }
         throw new Error('no fixture for ' + [].concat(fixtureNames)[0]);
       }
-      if (!key) throw new Error('missing ' + spec.keyEnv);
-      const res = await fetch(url, { headers: { accept: 'application/json', ...spec.auth(key) } });
+      if (spec.keyEnv && !key) throw new Error('missing ' + spec.keyEnv);
+      const res = await fetch(url, {
+        headers: { accept: 'application/json', 'user-agent': 'crypto-cycle-build/1.0', ...spec.auth(key) },
+        signal: AbortSignal.timeout ? AbortSignal.timeout(20000) : undefined
+      });
       if (!res.ok) throw new Error(new URL(url).pathname + ' → HTTP ' + res.status);
       const json = await res.json();
       if (json && json.status === false) {
@@ -311,6 +359,24 @@ async function idsFor(providerId, ctx, universe) {
       const list = await ctx.get(ctx.base + '/v5/token/list', ['token-list', 'tokenomist__token-list']);
       const rows = Array.isArray(list) ? list : (list && list.data) || [];
       for (const r of rows) if (r && r.symbol && r.id) map[String(r.symbol).toUpperCase()] = r.id;
+    } else if (providerId === 'coinmarketcap') {
+      const want = new Set(universe.map((t) => t.sym));
+      for (let page = 1; page <= 8; page++) {
+        const j = await ctx.get(
+          ctx.base + '/token-unlock/listing?start=' + page + '&limit=200' +
+          '&sort=next_unlocked_date&direction=asc&enableSmallUnlocks=true',
+          ['cmc__listing-' + page, 'cmc__listing']
+        );
+        const rows = (j && j.data && j.data.tokenUnlockList) || [];
+        for (const r of rows) {
+          if (r && r.symbol && !map[String(r.symbol).toUpperCase()]) {
+            map[String(r.symbol).toUpperCase()] = r.cryptoId;
+          }
+        }
+        const total = Number(j && j.data && j.data.totalCount) || 0;
+        if (!rows.length || page * 200 >= total) break;
+      }
+      if (Object.keys(map).length) ctx.listError = null;
     } else if (providerId === 'cryptorank') {
       const j = await ctx.get(ctx.base + '/v3/currencies/map', ['currencies-map', 'cryptorank__currencies-map']);
       const rows = (j && (j.data || j)) || [];
@@ -320,7 +386,9 @@ async function idsFor(providerId, ctx, universe) {
     ctx.listError = String(e.message || e);
   }
   /* static fallback keeps a single failed lookup from killing every asset */
-  for (const t of universe) if (map[t.sym] === undefined && SYMBOL_SLUGS[t.sym]) map[t.sym] = SYMBOL_SLUGS[t.sym];
+  if (providerId !== 'coinmarketcap') {
+    for (const t of universe) if (map[t.sym] === undefined && SYMBOL_SLUGS[t.sym]) map[t.sym] = SYMBOL_SLUGS[t.sym];
+  }
   return map;
 }
 
@@ -332,6 +400,21 @@ async function fetchToken(providerId, ctx, tok, id) {
       ['tokenomist__' + id, id]
     );
     return normalizeTokenomist(payload, meta);
+  }
+  if (providerId === 'coinmarketcap') {
+    const events = [];
+    for (let page = 1; page <= 4; page++) {
+      const j = await ctx.get(
+        ctx.base + '/token-unlock/event?type=upcoming&cryptoId=' + id +
+        '&page=' + page + '&limit=200&enableSmallUnlocks=true',
+        page === 1 ? ['cmc__events-' + id, 'cmc__events', tok.sym] : ['cmc__events-' + id + '-' + page]
+      );
+      const batch = (j && j.data && j.data.tokenEvent) || [];
+      events.push(...batch);
+      const total = Number(j && j.data && j.data.totalCount) || 0;
+      if (!batch.length || page * 200 >= total) break;
+    }
+    return normalizeCoinMarketCap({ tokenEvent: events }, meta);
   }
   if (providerId === 'cryptorank') {
     const payload = await ctx.get(
@@ -394,19 +477,32 @@ export async function generate(opts = {}) {
     const ctx = makeCtx({ providerId, env, fixtures });
     const ids = await idsFor(providerId, ctx, universe);
 
-    for (const tok of universe) {
-      const id = ids[tok.sym];
-      if (!id) { if (!snap.tokens[tok.sym]) snap.missing.push(tok.sym); continue; }
-      try {
-        const events = await fetchToken(providerId, ctx, tok, id);
-        if (!events.length) { if (!snap.tokens[tok.sym]) snap.missing.push(tok.sym); continue; }
-        snap.tokens[tok.sym] = { events, src: 'provider', id: String(id) };
-        snap.resolved.push(tok.sym);
-      } catch (e) {
-        if (!snap.tokens[tok.sym]) snap.missing.push(tok.sym);
-        snap.lastError = String(e.message || e);
+    /* bounded work: a provider that hangs or throttles must never stall the
+       deploy, so requests run 3-at-a-time inside a time budget */
+    const budget = Number(env.UNLOCK_BUDGET_MS) || 90000;
+    const deadline = Date.now() + budget;
+    const queue = universe.slice();
+    const settled = (tok) => { if (!snap.tokens[tok.sym]) snap.missing.push(tok.sym); };
+
+    const worker = async () => {
+      while (queue.length) {
+        if (Date.now() > deadline) { snap.budgetHit = true; return; }
+        const tok = queue.shift();
+        const id = ids[tok.sym];
+        if (!id) { settled(tok); continue; }
+        try {
+          const events = await fetchToken(providerId, ctx, tok, id);
+          if (!events.length) { settled(tok); continue; }
+          snap.tokens[tok.sym] = { events, src: 'provider', id: String(id) };
+          snap.resolved.push(tok.sym);
+        } catch (e) {
+          settled(tok);
+          snap.lastError = String(e.message || e);
+        }
       }
-    }
+    };
+    await Promise.all([worker(), worker(), worker()]);
+    if (snap.budgetHit) snap.lastError = snap.lastError || 'time budget exhausted';
     if (ctx.listError) snap.listError = ctx.listError;
   }
 

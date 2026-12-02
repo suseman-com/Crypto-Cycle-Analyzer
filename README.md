@@ -169,7 +169,7 @@ Sign the app up to any provider you prefer by editing `js/live.js` — the sync 
 
 ### Unlock schedule — live, curated or modelled
 
-The unlock calendar is the one dataset no free public API serves, so it is explicitly three-state and **labelled at the point of use**:
+Token-unlock schedules are sold by most vendors as a paid add-on, but CoinMarketCap publishes one behind its own site with no key at all — so the calendar has a real, keyless source *and* stays explicitly three-state, **labelled at the point of use**:
 
 | State | Badge | Where the dates come from |
 | --- | --- | --- |
@@ -181,15 +181,27 @@ Labels are **scoped to the assets on screen**: pick only sourced assets and the 
 
 #### Providers
 
-`scripts/unlocks.mjs` runs inside `scripts/build.mjs` and speaks three APIs behind one normaliser:
+`scripts/unlocks.mjs` runs inside `scripts/build.mjs` and speaks four APIs behind one normaliser:
 
 | Provider | Secret | Endpoint | Plan needed |
 | --- | --- | --- | --- |
-| **Tokenomist** (default pick) | `TOKENOMIST_API_KEY` | `GET /v5/unlock/events/{tokenId}` | Pro — $41.40/mo first year (regular $69/mo), 1,000 calls/month, ±1 year of events |
+| **Tokenomist** | `TOKENOMIST_API_KEY` | `GET /v5/unlock/events/{tokenId}` | Pro — $41.40/mo first year (regular $69/mo), 1,000 calls/month, ±1 year of events |
 | **CryptoRank** | `CRYPTORANK_API_KEY` | `GET /v3/currencies/{id}/vesting/events` | Pro — $475/mo |
+| **CoinMarketCap** *(default when no key)* | — none — | `GET /data-api/v3/token-unlock/listing`, `…/token-unlock/event?cryptoId=` | **free, keyless** |
 | **DefiLlama** | `LLAMA_API_KEY` | `GET /api/emission/{slug}` | API plan |
 
-Selection is automatic — the first key present wins in that order — and `UNLOCK_PROVIDER=tokenomist|cryptorank|llama|none` pins it. The key never reaches the browser: the build only ships the normalised snapshot.
+Selection is automatic — the first key present wins in that order, and with no key at all the keyless CoinMarketCap feed is used. `UNLOCK_PROVIDER=tokenomist|cryptorank|coinmarketcap|llama|none` pins it. Keys never reach the browser: the build only ships the normalised snapshot.
+
+#### The free feed, and what it costs you
+
+`api.coinmarketcap.com/data-api/v3/token-unlock/*` is the unauthenticated endpoint that powers [coinmarketcap.com/token-unlocks](https://coinmarketcap.com/token-unlocks/) (≈1,300 assets). It needs no account, sends `credit_count: 0`, and returns real dates, per-allocation amounts and vesting types — so the calendar can be LIVE for free.
+
+Being honest about the trade-off:
+
+- It is a **public web endpoint, not a documented API** — CoinMarketCap can change the schema, rate-limit, or block it at any time. The build treats any failure as "no data" and falls back to curated → modelled, it never guesses.
+- Requests are bounded: 3 at a time, 20 s per call, `UNLOCK_BUDGET_MS` (default 90 s) for the whole provider run, so a slow feed can never stall a deploy.
+- Events arrive **daily**, so linear emissions are rolled up per calendar month before they reach the snapshot; cliffs keep their exact day.
+- Attribution: the badge reads `LIVE · CoinMarketCap` and the tooltip names the source. If you ship commercially, read their terms first — the paid Basic API does *not* include unlocks, which is why the free web feed is the only keyless option.
 
 What the overlay currently covers (13 of 30 assets, `source` recorded per asset):
 
@@ -238,12 +250,12 @@ js/charts.js        dependency-free SVG charts (multi-line + bands, diverging ba
                     unlock timeline, DCA curves, sparklines) and hover/tooltip binding
 js/live.js          public-API sync + local snapshot cache (localStorage, 10 min TTL)
 js/unlocks.js       unlock feed: loads data/unlocks.json, exposes live / curated / modelled
-scripts/unlocks.mjs build-time provider fetch (Tokenomist · CryptoRank · DefiLlama) + curated overlay
+scripts/unlocks.mjs build-time provider fetch (CoinMarketCap keyless · Tokenomist · CryptoRank · DefiLlama) + curated overlay
 data/unlocks.curated.json  hand-maintained real unlock dates (no subscription needed)
 data/unlocks.json   generated per build (dist only) — normalised unlock snapshot
 js/app.js           state, rendering, event delegation, column rails, drawer
 tests/smoke.mjs     jsdom smoke test: boot, 148 render/interaction/snapshot/layout/mobile/PWA/screener/unlock assertions
-tests/unlocks.mjs   normaliser unit test: three provider payload shapes, curated overlay, `none` entries, precedence, junk rejection
+tests/unlocks.mjs   normaliser unit test: four provider payload shapes, curated overlay, `none` entries, precedence, junk rejection
 tests/visual.mjs    optional puppeteer screenshot harness (needs a local chromium + a static
                     server; set PORT=8080 to reuse the preview server instead of :8765)
 scripts/build.mjs   assembles the deployable static bundle into dist/
