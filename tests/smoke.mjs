@@ -55,6 +55,15 @@ check('order: credits are the last block on the page',
 check('credits: suseman team + $T0XHOOD',
   /suseman team/i.test(doc.querySelector('.credit').textContent) && /\$T0XHOOD/.test(doc.querySelector('.credit').textContent),
   doc.querySelector('.credit').textContent.trim());
+check('credits: $T0XHOOD links to the Uniswap market',
+  (() => {
+    const a = doc.querySelector('.credit a.credit-link');
+    return !!a
+      && a.getAttribute('href') === 'https://app.uniswap.org/explore/tokens/robinhood/0x9C1C2565AE99e12F0662834D17bA36ecD096D3aC'
+      && a.getAttribute('target') === '_blank'
+      && /noopener/.test(a.getAttribute('rel') || '')
+      && /\$T0XHOOD/.test(a.textContent);
+  })(), doc.querySelector('.credit a.credit-link') ? 'link ok' : 'missing');
 check('3 columns exist', !!doc.getElementById('colLeft') && !!doc.getElementById('colCenter') && !!doc.getElementById('colRight'));
 check('footer disclaimer', /Not financial advice/.test(doc.querySelector('.insightbar').textContent));
 check('prices: strip hidden in empty state', doc.getElementById('priceBar').hidden === true);

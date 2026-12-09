@@ -169,8 +169,8 @@
     /* ---------- credits ---------- */
     'method.credits': ['Credits', 'เครดิต'],
     'credit.kicker': ['DESIGNED & MAINTAINED BY', 'ออกแบบและดูแลโดย'],
-    'credit.line': ['suseman team <span class="credit-sep">·</span> developers behind <code>$T0XHOOD</code>',
-      'suseman team <span class="credit-sep">·</span> ทีมผู้พัฒนา <code>$T0XHOOD</code>'],
+    'credit.line': ['suseman team <span class="credit-sep">·</span> developers behind <a class="credit-link" href="https://app.uniswap.org/explore/tokens/robinhood/0x9C1C2565AE99e12F0662834D17bA36ecD096D3aC" target="_blank" rel="noopener noreferrer" title="$T0XHOOD on Uniswap"><code>$T0XHOOD</code></a>',
+      'suseman team <span class="credit-sep">·</span> ทีมผู้พัฒนา <a class="credit-link" href="https://app.uniswap.org/explore/tokens/robinhood/0x9C1C2565AE99e12F0662834D17bA36ecD096D3aC" target="_blank" rel="noopener noreferrer" title="$T0XHOOD on Uniswap"><code>$T0XHOOD</code></a>'],
 
     /* ---------- market price strip ---------- */
     'px.title': ['MARKET PRICES', 'ราคาตลาด'],

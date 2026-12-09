@@ -182,6 +182,9 @@ button{cursor:pointer;border:none;background:none}
   color:var(--green);background:rgba(59,229,139,.10);
   border:1px solid rgba(59,229,139,.24);border-radius:4px;padding:1px 5px;margin-left:2px;
 }
+.credit-link{text-decoration:none;border-bottom:1px solid transparent;transition:border-color .15s,filter .15s}
+.credit-link:hover,.credit-link:focus-visible{border-bottom-color:rgba(59,229,139,.55);filter:brightness(1.18)}
+.credit-link:focus-visible{outline:2px solid rgba(59,229,139,.5);outline-offset:2px;border-radius:5px}
 html[lang="th"] .credit-k{text-transform:none;letter-spacing:.1px}
 
 .ds-icon{color:var(--blue);display:flex;flex:0 0 auto}
